@@ -1,0 +1,180 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/context/auth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle, Loader2, BarChart3, AlertTriangle } from "lucide-react";
+import { useLocation } from "wouter";
+
+const PLANS = [
+  {
+    id: "basic",
+    name: "Basic",
+    price: 9900,
+    description: "Perfect for small shops",
+    features: ["Up to 500 products", "Sales & Inventory", "Basic Reports", "1 Staff Account"],
+    color: "border-slate-200",
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    price: 24900,
+    description: "For growing businesses",
+    features: ["Unlimited products", "Full POS Features", "Advanced Reports", "5 Staff Accounts", "P&L Analytics"],
+    color: "border-primary",
+    popular: true,
+  },
+  {
+    id: "enterprise",
+    name: "Enterprise",
+    price: 49900,
+    description: "For large operations",
+    features: ["Everything in Pro", "Unlimited Staff", "Priority Support", "Custom Reports", "API Access"],
+    color: "border-slate-200",
+  },
+];
+
+export default function Subscribe() {
+  const { store, refetch } = useAuth();
+  const [, setLocation] = useLocation();
+  const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+  // Handle Paystack callback verification
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference");
+    if (reference) {
+      verifyPayment(reference);
+    }
+  }, []);
+
+  const verifyPayment = async (reference: string) => {
+    setLoading("verifying");
+    try {
+      const res = await fetch(`${BASE}/api/subscriptions/verify/${reference}`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) {
+        await refetch();
+        setLocation("/");
+      } else {
+        setError(data.error || "Payment verification failed");
+      }
+    } catch {
+      setError("Verification failed. Please contact support.");
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const handleSubscribe = async (planId: string) => {
+    setLoading(planId);
+    setError("");
+    try {
+      const callbackUrl = `${window.location.origin}${BASE}/subscribe`;
+      const res = await fetch(`${BASE}/api/subscriptions/initialize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ planId, callbackUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Failed to initialize payment"); return; }
+      window.location.href = data.authorizationUrl;
+    } catch {
+      setError("Payment initialization failed. Please try again.");
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const trialEndsAt = store?.trialEndsAt ? new Date(store.trialEndsAt) : null;
+  const trialExpired = trialEndsAt && trialEndsAt < new Date();
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-indigo-950 flex flex-col items-center justify-center p-6">
+      <div className="w-full max-w-5xl">
+        <div className="flex items-center justify-center gap-3 mb-8">
+          <div className="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center">
+            <BarChart3 className="w-6 h-6 text-white" />
+          </div>
+          <span className="text-2xl font-bold text-white">RetailPulse</span>
+        </div>
+
+        {trialExpired ? (
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-full text-sm mb-4">
+              <AlertTriangle className="w-4 h-4" />
+              Your 7-day free trial has ended
+            </div>
+            <h1 className="text-3xl font-bold text-white mb-2">Choose a plan to continue</h1>
+            <p className="text-slate-400">Your data is safe — subscribe to regain full access.</p>
+          </div>
+        ) : (
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold text-white mb-2">Upgrade your plan</h1>
+            <p className="text-slate-400">Unlock all features and grow your business.</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="max-w-lg mx-auto mb-6 bg-destructive/20 text-red-300 px-4 py-3 rounded-lg text-sm text-center">
+            {error}
+          </div>
+        )}
+
+        {loading === "verifying" ? (
+          <div className="flex flex-col items-center gap-4 py-16">
+            <Loader2 className="w-10 h-10 animate-spin text-indigo-400" />
+            <p className="text-slate-300">Verifying your payment...</p>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-3 gap-6 mb-8">
+            {PLANS.map(plan => (
+              <Card key={plan.id} className={`relative ${plan.popular ? "border-2 border-primary shadow-lg shadow-primary/20" : ""}`}>
+                {plan.popular && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                    <Badge className="bg-primary text-white px-3">Most Popular</Badge>
+                  </div>
+                )}
+                <CardHeader>
+                  <CardTitle className="text-xl">{plan.name}</CardTitle>
+                  <CardDescription>{plan.description}</CardDescription>
+                  <div className="mt-2">
+                    <span className="text-3xl font-bold">₦{plan.price.toLocaleString("en-NG")}</span>
+                    <span className="text-muted-foreground text-sm">/month</span>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <ul className="space-y-2">
+                    {plan.features.map(f => (
+                      <li key={f} className="flex items-center gap-2 text-sm">
+                        <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    className="w-full"
+                    variant={plan.popular ? "default" : "outline"}
+                    onClick={() => handleSubscribe(plan.id)}
+                    disabled={!!loading}
+                  >
+                    {loading === plan.id ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                    Subscribe with Paystack
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        <div className="text-center text-slate-400 text-sm">
+          <p>Secure payments powered by Paystack. Cancel anytime.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

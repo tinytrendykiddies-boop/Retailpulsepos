@@ -140,7 +140,7 @@ export default function Expenses() {
         <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-40" placeholder="From" />
         <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-40" placeholder="To" />
         {(filterCat || startDate || endDate) && <Button variant="ghost" onClick={() => { setFilterCat(""); setStartDate(""); setEndDate(""); }}>Clear</Button>}
-        {expenses && <span className="ml-auto text-sm font-semibold text-muted-foreground">Total: <span className="text-foreground">${totalExpenses.toFixed(2)}</span></span>}
+        {expenses && <span className="ml-auto text-sm font-semibold text-muted-foreground">Total: <span className="text-foreground">₦{totalExpenses.toFixed(2)}</span></span>}
       </div>
 
       <div className="border rounded-md">
@@ -166,7 +166,7 @@ export default function Expenses() {
                 <TableCell><Badge variant="secondary">{e.category}</Badge></TableCell>
                 <TableCell className="text-muted-foreground">{e.description || "—"}</TableCell>
                 <TableCell>{format(new Date(e.date), "MMM d, yyyy")}</TableCell>
-                <TableCell className="text-right font-medium">${Number(e.amount).toFixed(2)}</TableCell>
+                <TableCell className="text-right font-medium">₦{Number(e.amount).toFixed(2)}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="icon" onClick={() => handleEdit(e)}><Edit className="w-4 h-4" /></Button>

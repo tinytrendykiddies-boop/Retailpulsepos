@@ -201,8 +201,8 @@ export default function Inventory() {
                 <TableCell className="font-medium">{p.name}</TableCell>
                 <TableCell className="text-muted-foreground">{p.sku}</TableCell>
                 <TableCell>{p.categoryName ? <Badge variant="secondary">{p.categoryName}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
-                <TableCell>${Number(p.price).toFixed(2)}</TableCell>
-                <TableCell>${Number(p.costPrice).toFixed(2)}</TableCell>
+                <TableCell>₦{Number(p.price).toFixed(2)}</TableCell>
+                <TableCell>₦{Number(p.costPrice).toFixed(2)}</TableCell>
                 <TableCell>
                   <span className={p.stock <= p.reorderLevel ? "text-destructive font-semibold" : ""}>
                     {p.stock}

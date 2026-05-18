@@ -1,0 +1,144 @@
+import { Router, Response } from "express";
+import bcrypt from "bcryptjs";
+import { db, usersTable, storesTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { signToken, verifyToken, requireAuth } from "../middleware/auth";
+
+const router = Router();
+
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  path: "/",
+};
+
+function setTokenCookie(res: Response, token: string) {
+  res.cookie("token", token, COOKIE_OPTIONS);
+}
+
+// POST /api/auth/signup
+router.post("/signup", async (req, res) => {
+  const { storeName, name, email, password } = req.body;
+  if (!storeName || !name || !email || !password) {
+    return res.status(400).json({ error: "All fields are required" });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+
+  // Check if email already registered
+  const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
+  if (existing.length > 0) {
+    return res.status(409).json({ error: "Email already registered" });
+  }
+
+  const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const passwordHash = await bcrypt.hash(password, 12);
+
+  // Create store
+  const [store] = await db.insert(storesTable).values({
+    name: storeName,
+    email: email.toLowerCase(),
+    plan: "trial",
+    subscriptionStatus: "trial",
+    trialEndsAt,
+  }).returning();
+
+  // Create admin user
+  const [user] = await db.insert(usersTable).values({
+    storeId: store.id,
+    name,
+    email: email.toLowerCase(),
+    passwordHash,
+    role: "admin",
+  }).returning();
+
+  const token = signToken({ userId: user.id, storeId: store.id, role: user.role, email: user.email, name: user.name });
+  setTokenCookie(res, token);
+
+  return res.status(201).json({
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    store: { id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString() },
+  });
+});
+
+// POST /api/auth/login
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "Email and password required" });
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
+  if (!user) return res.status(401).json({ error: "Invalid email or password" });
+  if (!user.isActive) return res.status(401).json({ error: "Account deactivated" });
+
+  const valid = await bcrypt.compare(password, user.passwordHash);
+  if (!valid) return res.status(401).json({ error: "Invalid email or password" });
+
+  const [store] = await db.select().from(storesTable).where(eq(storesTable.id, user.storeId));
+
+  const token = signToken({ userId: user.id, storeId: user.storeId, role: user.role, email: user.email, name: user.name });
+  setTokenCookie(res, token);
+
+  return res.json({
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    store: { id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString() },
+  });
+});
+
+// POST /api/auth/logout
+router.post("/logout", (req, res) => {
+  res.clearCookie("token", { path: "/" });
+  return res.json({ success: true });
+});
+
+// GET /api/auth/me
+router.get("/me", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const [dbUser] = await db.select().from(usersTable).where(eq(usersTable.id, user.userId));
+  const [store] = await db.select().from(storesTable).where(eq(storesTable.id, user.storeId));
+
+  if (!dbUser || !store) return res.status(404).json({ error: "User not found" });
+
+  return res.json({
+    user: { id: dbUser.id, name: dbUser.name, email: dbUser.email, role: dbUser.role },
+    store: {
+      id: store.id,
+      name: store.name,
+      plan: store.plan,
+      subscriptionStatus: store.subscriptionStatus,
+      trialEndsAt: store.trialEndsAt.toISOString(),
+      isActive: store.isActive,
+    },
+  });
+});
+
+// GET /api/auth/staff - list staff for current store (admin/manager only)
+router.get("/store-users", requireAuth, async (req, res) => {
+  const users = await db.select().from(usersTable).where(eq(usersTable.storeId, req.user!.storeId));
+  return res.json(users.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, isActive: u.isActive, createdAt: u.createdAt.toISOString() })));
+});
+
+// POST /api/auth/invite - invite a staff/manager user (admin only)
+router.post("/invite", requireAuth, async (req, res) => {
+  if (req.user!.role !== "admin") return res.status(403).json({ error: "Admin only" });
+  const { name, email, password, role } = req.body;
+  if (!name || !email || !password) return res.status(400).json({ error: "Name, email, password required" });
+
+  const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
+  if (existing.length > 0) return res.status(409).json({ error: "Email already in use" });
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const [user] = await db.insert(usersTable).values({
+    storeId: req.user!.storeId,
+    name,
+    email: email.toLowerCase(),
+    passwordHash,
+    role: role || "staff",
+  }).returning();
+
+  return res.status(201).json({ id: user.id, name: user.name, email: user.email, role: user.role });
+});
+
+export default router;

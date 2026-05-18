@@ -58,7 +58,7 @@ router.get("/", async (req, res) => {
     if (s) supplierMap.set(sid, s.name);
   }
 
-  res.json(rows.map(r => ({
+  return res.json(rows.map(r => ({
     id: r.id,
     orderNumber: r.orderNumber,
     supplierId: r.supplierId,
@@ -101,7 +101,7 @@ router.post("/", async (req, res) => {
     });
   }
 
-  res.status(201).json(await formatPurchaseDetail(purchase));
+  return res.status(201).json(await formatPurchaseDetail(purchase));
 });
 
 router.get("/:id", async (req, res) => {
@@ -109,7 +109,7 @@ router.get("/:id", async (req, res) => {
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   const [purchase] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, p.data.id));
   if (!purchase) return res.status(404).json({ error: "Not found" });
-  res.json(await formatPurchaseDetail(purchase));
+  return res.json(await formatPurchaseDetail(purchase));
 });
 
 router.patch("/:id", async (req, res) => {
@@ -138,7 +138,7 @@ router.patch("/:id", async (req, res) => {
   }
 
   const [supplier] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, purchase.supplierId));
-  res.json({
+  return res.json({
     id: purchase.id,
     orderNumber: purchase.orderNumber,
     supplierId: purchase.supplierId,

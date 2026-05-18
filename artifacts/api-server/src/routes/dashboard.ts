@@ -50,7 +50,7 @@ router.get("/summary", async (req, res) => {
     .from(expensesTable)
     .where(gte(expensesTable.date, monthStart));
 
-  res.json({
+  return res.json({
     todayRevenue: Number(todaySales?.revenue ?? 0),
     todayTransactions: Number(todaySales?.count ?? 0),
     totalProducts: Number(productCounts?.total ?? 0),
@@ -78,7 +78,7 @@ router.get("/sales-chart", async (req, res) => {
     .groupBy(sql`date_trunc('day', created_at)`)
     .orderBy(sql`date_trunc('day', created_at)`);
 
-  res.json(rows.map(r => ({
+  return res.json(rows.map(r => ({
     date: r.date,
     revenue: Number(r.revenue),
     transactions: Number(r.transactions),
@@ -99,7 +99,7 @@ router.get("/top-products", async (req, res) => {
     .orderBy(sql`sum(cast(${saleItemsTable.total} as numeric)) desc`)
     .limit(10);
 
-  res.json(rows.map(r => ({
+  return res.json(rows.map(r => ({
     productId: r.productId,
     productName: r.productName ?? "",
     totalSold: Number(r.totalSold),
@@ -162,7 +162,7 @@ router.get("/profit-loss", async (req, res) => {
   const grossProfit = revenue - cog;
   const netProfit = grossProfit - expenses;
 
-  res.json({
+  return res.json({
     revenue,
     costOfGoods: cog,
     grossProfit,
@@ -185,7 +185,7 @@ router.get("/expense-breakdown", async (req, res) => {
     .groupBy(expensesTable.category)
     .orderBy(sql`sum(cast(amount as numeric)) desc`);
 
-  res.json(rows.map(r => ({
+  return res.json(rows.map(r => ({
     category: r.category,
     total: Number(r.total),
     count: Number(r.count),

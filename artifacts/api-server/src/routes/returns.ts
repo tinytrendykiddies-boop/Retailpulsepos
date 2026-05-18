@@ -23,7 +23,7 @@ async function formatReturn(r: typeof returnsTable.$inferSelect) {
 router.get("/", async (req, res) => {
   const rows = await db.select().from(returnsTable).orderBy(returnsTable.createdAt);
   const result = await Promise.all(rows.map(formatReturn));
-  res.json(result);
+  return res.json(result);
 });
 
 router.post("/", async (req, res) => {
@@ -33,7 +33,7 @@ router.post("/", async (req, res) => {
     ...parsed.data,
     amount: String(parsed.data.amount),
   }).returning();
-  res.status(201).json(await formatReturn(row));
+  return res.status(201).json(await formatReturn(row));
 });
 
 router.get("/:id", async (req, res) => {
@@ -41,7 +41,7 @@ router.get("/:id", async (req, res) => {
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   const [row] = await db.select().from(returnsTable).where(eq(returnsTable.id, p.data.id));
   if (!row) return res.status(404).json({ error: "Not found" });
-  res.json(await formatReturn(row));
+  return res.json(await formatReturn(row));
 });
 
 export default router;

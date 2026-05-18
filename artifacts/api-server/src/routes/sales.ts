@@ -72,7 +72,7 @@ router.get("/", async (req, res) => {
     if (s) staffMap.set(sid, s.name);
   }
 
-  res.json(rows.map(r => ({
+  return res.json(rows.map(r => ({
     id: r.id,
     receiptNumber: r.receiptNumber,
     staffId: r.staffId ?? null,
@@ -130,7 +130,7 @@ router.post("/", async (req, res) => {
     }
   }
 
-  res.status(201).json(await formatSaleDetail(sale));
+  return res.status(201).json(await formatSaleDetail(sale));
 });
 
 router.get("/:id", async (req, res) => {
@@ -138,7 +138,7 @@ router.get("/:id", async (req, res) => {
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   const [sale] = await db.select().from(salesTable).where(eq(salesTable.id, p.data.id));
   if (!sale) return res.status(404).json({ error: "Not found" });
-  res.json(await formatSaleDetail(sale));
+  return res.json(await formatSaleDetail(sale));
 });
 
 export default router;

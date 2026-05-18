@@ -53,7 +53,7 @@ export default function Reports() {
                 <DollarSign className="w-4 h-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">${pl.revenue.toFixed(2)}</div>
+                <div className="text-2xl font-bold">₦{pl.revenue.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">{pl.period}</p>
               </CardContent>
             </Card>
@@ -63,7 +63,7 @@ export default function Reports() {
                 <TrendingUp className="w-4 h-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">${pl.grossProfit.toFixed(2)}</div>
+                <div className="text-2xl font-bold">₦{pl.grossProfit.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">Margin: {pl.grossMargin}%</p>
               </CardContent>
             </Card>
@@ -73,7 +73,7 @@ export default function Reports() {
                 {pl.netProfit >= 0 ? <TrendingUp className="w-4 h-4 text-green-500" /> : <TrendingDown className="w-4 h-4 text-destructive" />}
               </CardHeader>
               <CardContent>
-                <div className={`text-2xl font-bold ${pl.netProfit < 0 ? "text-destructive" : ""}`}>${pl.netProfit.toFixed(2)}</div>
+                <div className={`text-2xl font-bold ${pl.netProfit < 0 ? "text-destructive" : ""}`}>₦{pl.netProfit.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">Net margin: {pl.netMargin}%</p>
               </CardContent>
             </Card>
@@ -88,10 +88,10 @@ export default function Reports() {
                     <BarChart data={plChartData} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="name" fontSize={11} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
-                      <YAxis fontSize={11} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={v => `$${v}`} />
+                      <YAxis fontSize={11} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={v => `₦${v}`} />
                       <RechartsTooltip
                         contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                        formatter={(v: number) => [`$${v.toFixed(2)}`, ""]}
+                        formatter={(v: number) => [`₦${v.toFixed(2)}`, ""]}
                       />
                       <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                         {plChartData.map((entry, index) => (
@@ -117,7 +117,7 @@ export default function Reports() {
                         <Legend formatter={(v) => <span className="text-xs">{v}</span>} />
                         <RechartsTooltip
                           contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                          formatter={(v: number) => [`$${v.toFixed(2)}`, ""]}
+                          formatter={(v: number) => [`₦${v.toFixed(2)}`, ""]}
                         />
                       </PieChart>
                     </ResponsiveContainer>
@@ -132,19 +132,19 @@ export default function Reports() {
             <CardContent>
               <div className="space-y-2 max-w-sm">
                 <div className="flex justify-between text-sm py-2 border-b">
-                  <span>Revenue</span><span className="font-semibold">${pl.revenue.toFixed(2)}</span>
+                  <span>Revenue</span><span className="font-semibold">₦{pl.revenue.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm py-2 border-b text-muted-foreground">
                   <span>Cost of Goods Sold</span><span>-${pl.costOfGoods.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm py-2 border-b font-medium">
-                  <span>Gross Profit</span><span>${pl.grossProfit.toFixed(2)} ({pl.grossMargin}%)</span>
+                  <span>Gross Profit</span><span>₦{pl.grossProfit.toFixed(2)} ({pl.grossMargin}%)</span>
                 </div>
                 <div className="flex justify-between text-sm py-2 border-b text-muted-foreground">
                   <span>Operating Expenses</span><span>-${pl.expenses.toFixed(2)}</span>
                 </div>
                 <div className={`flex justify-between text-sm py-2 font-bold text-base ${pl.netProfit < 0 ? "text-destructive" : "text-primary"}`}>
-                  <span>Net Profit</span><span>${pl.netProfit.toFixed(2)} ({pl.netMargin}%)</span>
+                  <span>Net Profit</span><span>₦{pl.netProfit.toFixed(2)} ({pl.netMargin}%)</span>
                 </div>
               </div>
             </CardContent>

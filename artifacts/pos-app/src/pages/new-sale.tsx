@@ -80,7 +80,7 @@ export default function NewSale() {
           <CardContent className="space-y-4">
             <p className="text-muted-foreground">Receipt Number</p>
             <p className="text-2xl font-mono font-bold">{completed.receiptNumber}</p>
-            <p className="text-3xl font-bold">${completed.total.toFixed(2)}</p>
+            <p className="text-3xl font-bold">₦{completed.total.toFixed(2)}</p>
             <Separator />
             <div className="flex gap-3">
               <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); }}>New Sale</Button>
@@ -118,7 +118,7 @@ export default function NewSale() {
               >
                 <p className="font-medium text-sm line-clamp-1">{p.name}</p>
                 <p className="text-xs text-muted-foreground">{p.sku}</p>
-                <p className="text-sm font-bold text-primary mt-1">${Number(p.price).toFixed(2)}</p>
+                <p className="text-sm font-bold text-primary mt-1">₦{Number(p.price).toFixed(2)}</p>
                 <p className="text-xs text-muted-foreground">Stock: {p.stock}</p>
               </button>
             ))}
@@ -139,14 +139,14 @@ export default function NewSale() {
                   <div key={item.productId} className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">${item.unitPrice.toFixed(2)} each</p>
+                      <p className="text-xs text-muted-foreground">₦{item.unitPrice.toFixed(2)} each</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity - 1)}><Minus className="w-3 h-3" /></Button>
                       <span className="w-7 text-center text-sm font-medium">{item.quantity}</span>
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity + 1)}><Plus className="w-3 h-3" /></Button>
                     </div>
-                    <p className="w-16 text-right text-sm font-semibold">${(item.quantity * item.unitPrice).toFixed(2)}</p>
+                    <p className="w-16 text-right text-sm font-semibold">₦{(item.quantity * item.unitPrice).toFixed(2)}</p>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => updateQty(item.productId, 0)}><Trash2 className="w-3 h-3" /></Button>
                   </div>
                 ))}
@@ -169,10 +169,10 @@ export default function NewSale() {
             </div>
 
             <div className="space-y-1 text-sm">
-              <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>₦{subtotal.toFixed(2)}</span></div>
               {discount > 0 && <div className="flex justify-between text-muted-foreground"><span>Discount</span><span>-${discount.toFixed(2)}</span></div>}
               {tax > 0 && <div className="flex justify-between text-muted-foreground"><span>Tax</span><span>+${tax.toFixed(2)}</span></div>}
-              <div className="flex justify-between font-bold text-base border-t pt-1 mt-1"><span>Total</span><span>${total.toFixed(2)}</span></div>
+              <div className="flex justify-between font-bold text-base border-t pt-1 mt-1"><span>Total</span><span>₦{total.toFixed(2)}</span></div>
             </div>
 
             <div className="space-y-2">

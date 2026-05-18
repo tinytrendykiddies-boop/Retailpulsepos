@@ -122,7 +122,7 @@ export default function Purchases() {
                     <div className="col-span-3">
                       <Input type="number" placeholder="Unit cost" step="0.01" value={item.unitCost} onChange={e => updateItem(idx, "unitCost", Number(e.target.value))} className="h-8 text-sm" />
                     </div>
-                    <div className="col-span-1 text-sm text-muted-foreground">${(item.quantity * item.unitCost).toFixed(0)}</div>
+                    <div className="col-span-1 text-sm text-muted-foreground">₦{(item.quantity * item.unitCost).toFixed(0)}</div>
                     <div className="col-span-1">
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeItem(idx)}><Trash2 className="w-3 h-3" /></Button>
                     </div>
@@ -170,7 +170,7 @@ export default function Purchases() {
                 <TableCell className="font-medium">{p.supplierName}</TableCell>
                 <TableCell>{p.expectedDate ? format(new Date(p.expectedDate), "MMM d, yyyy") : "—"}</TableCell>
                 <TableCell><Badge variant={STATUS_VARIANTS[p.status] || "outline"}>{p.status}</Badge></TableCell>
-                <TableCell className="text-right font-medium">${p.totalAmount.toFixed(2)}</TableCell>
+                <TableCell className="text-right font-medium">₦{p.totalAmount.toFixed(2)}</TableCell>
                 <TableCell>
                   {p.status === "pending" && (
                     <Button variant="outline" size="sm" onClick={() => markReceived(p.id)} disabled={updatePurchase.isPending}>

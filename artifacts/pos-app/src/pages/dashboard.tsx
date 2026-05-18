@@ -29,7 +29,7 @@ export default function Dashboard() {
             <DollarSign className="w-4 h-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${summary?.todayRevenue.toFixed(2)}</div>
+            <div className="text-2xl font-bold">₦{summary?.todayRevenue.toFixed(2)}</div>
             <p className="text-xs text-muted-foreground mt-1">Monthly: ${summary?.monthlyRevenue.toFixed(2)}</p>
           </CardContent>
         </Card>
@@ -85,7 +85,7 @@ export default function Dashboard() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `₦${value}`} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
                     itemStyle={{ color: 'hsl(var(--foreground))' }}
@@ -109,7 +109,7 @@ export default function Dashboard() {
                     <p className="text-sm font-medium leading-none">{product.productName}</p>
                     <p className="text-sm text-muted-foreground">Sold: {product.totalSold}</p>
                   </div>
-                  <div className="font-medium">${product.totalRevenue.toFixed(2)}</div>
+                  <div className="font-medium">₦{product.totalRevenue.toFixed(2)}</div>
                 </div>
               ))}
               {!topProducts?.length && (

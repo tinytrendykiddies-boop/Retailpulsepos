@@ -1,5 +1,8 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
+import subscriptionsRouter from "./subscriptions";
+import adminRouter from "./admin";
 import categoriesRouter from "./categories";
 import productsRouter from "./products";
 import suppliersRouter from "./suppliers";
@@ -9,18 +12,27 @@ import staffRouter from "./staff";
 import expensesRouter from "./expenses";
 import returnsRouter from "./returns";
 import dashboardRouter from "./dashboard";
+import { requireAuth, requireSubscription } from "../middleware/auth";
 
 const router: IRouter = Router();
 
+// Public routes
 router.use(healthRouter);
-router.use("/categories", categoriesRouter);
-router.use("/products", productsRouter);
-router.use("/suppliers", suppliersRouter);
-router.use("/sales", salesRouter);
-router.use("/purchases", purchasesRouter);
-router.use("/staff", staffRouter);
-router.use("/expenses", expensesRouter);
-router.use("/returns", returnsRouter);
-router.use("/dashboard", dashboardRouter);
+router.use("/auth", authRouter);
+router.use("/subscriptions", subscriptionsRouter);
+
+// Admin routes (auth only, no subscription check needed)
+router.use("/admin", adminRouter);
+
+// Protected business routes — require auth + active subscription
+router.use("/categories", requireAuth, requireSubscription, categoriesRouter);
+router.use("/products", requireAuth, requireSubscription, productsRouter);
+router.use("/suppliers", requireAuth, requireSubscription, suppliersRouter);
+router.use("/sales", requireAuth, requireSubscription, salesRouter);
+router.use("/purchases", requireAuth, requireSubscription, purchasesRouter);
+router.use("/staff", requireAuth, requireSubscription, staffRouter);
+router.use("/expenses", requireAuth, requireSubscription, expensesRouter);
+router.use("/returns", requireAuth, requireSubscription, returnsRouter);
+router.use("/dashboard", requireAuth, requireSubscription, dashboardRouter);
 
 export default router;

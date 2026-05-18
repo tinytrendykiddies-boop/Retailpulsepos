@@ -28,7 +28,7 @@ router.get("/", async (req, res) => {
   const rows = filters.length
     ? await db.select().from(expensesTable).where(and(...filters)).orderBy(expensesTable.date)
     : await db.select().from(expensesTable).orderBy(expensesTable.date);
-  res.json(rows.map(formatExpense));
+  return res.json(rows.map(formatExpense));
 });
 
 router.post("/", async (req, res) => {
@@ -36,9 +36,10 @@ router.post("/", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
   const [row] = await db.insert(expensesTable).values({
     ...parsed.data,
+    amount: String(parsed.data.amount),
     date: new Date(parsed.data.date),
   }).returning();
-  res.status(201).json(formatExpense(row));
+  return res.status(201).json(formatExpense(row));
 });
 
 router.patch("/:id", async (req, res) => {
@@ -50,14 +51,14 @@ router.patch("/:id", async (req, res) => {
   if (parsed.data.date) updateData.date = new Date(parsed.data.date);
   const [row] = await db.update(expensesTable).set(updateData).where(eq(expensesTable.id, p.data.id)).returning();
   if (!row) return res.status(404).json({ error: "Not found" });
-  res.json(formatExpense(row));
+  return res.json(formatExpense(row));
 });
 
 router.delete("/:id", async (req, res) => {
   const p = DeleteExpenseParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   await db.delete(expensesTable).where(eq(expensesTable.id, p.data.id));
-  res.status(204).send();
+  return res.status(204).send();
 });
 
 export default router;

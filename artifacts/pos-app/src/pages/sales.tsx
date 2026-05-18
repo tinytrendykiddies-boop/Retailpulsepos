@@ -11,7 +11,7 @@ import { Loader2, PlusCircle, Receipt } from "lucide-react";
 import { format } from "date-fns";
 
 function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => void }) {
-  const { data: sale, isLoading } = useGetSale(saleId, { query: { enabled: !!saleId } });
+  const { data: sale, isLoading } = useGetSale(saleId, { query: { enabled: !!saleId, queryKey: ["sale", saleId] } });
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -32,17 +32,17 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
               {sale.items?.map((item, i) => (
                 <div key={i} className="flex justify-between text-sm">
                   <span>{item.productName} x{item.quantity}</span>
-                  <span>${item.total.toFixed(2)}</span>
+                  <span>₦{item.total.toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <Separator />
             <div className="space-y-1 text-sm">
-              {sale.discount > 0 && <div className="flex justify-between"><span>Discount</span><span>-${sale.discount.toFixed(2)}</span></div>}
-              {sale.tax > 0 && <div className="flex justify-between"><span>Tax</span><span>+${sale.tax.toFixed(2)}</span></div>}
+              {(sale.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span>-₦{(sale.discount ?? 0).toFixed(2)}</span></div>}
+              {(sale.tax ?? 0) > 0 && <div className="flex justify-between"><span>Tax</span><span>+₦{(sale.tax ?? 0).toFixed(2)}</span></div>}
               <div className="flex justify-between font-bold text-base pt-1">
                 <span>Total</span>
-                <span>${sale.totalAmount.toFixed(2)}</span>
+                <span>₦{sale.totalAmount.toFixed(2)}</span>
               </div>
             </div>
             <div className="flex justify-between text-sm">
@@ -124,7 +124,7 @@ export default function Sales() {
                 <TableCell>{s.staffName || "—"}</TableCell>
                 <TableCell><Badge variant={paymentBadge[s.paymentMethod] || "outline"}>{s.paymentMethod}</Badge></TableCell>
                 <TableCell><Badge variant={s.status === "completed" ? "default" : "secondary"}>{s.status}</Badge></TableCell>
-                <TableCell className="text-right font-medium">${s.totalAmount.toFixed(2)}</TableCell>
+                <TableCell className="text-right font-medium">₦{s.totalAmount.toFixed(2)}</TableCell>
                 <TableCell>
                   <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); setSelectedId(s.id); }}>
                     <Receipt className="w-4 h-4" />
