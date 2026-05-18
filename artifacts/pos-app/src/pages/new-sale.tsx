@@ -1,0 +1,211 @@
+import { useState } from "react";
+import { useListProducts, useListStaff, useCreateSale, getListSalesQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { useLocation } from "wouter";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart } from "lucide-react";
+
+type CartItem = {
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+export default function NewSale() {
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { data: products, isLoading: loadingProducts } = useListProducts();
+  const { data: staff } = useListStaff();
+  const createSale = useCreateSale();
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [staffId, setStaffId] = useState<string>("");
+  const [discount, setDiscount] = useState(0);
+  const [tax, setTax] = useState(0);
+  const [completed, setCompleted] = useState<{ receiptNumber: string; total: number } | null>(null);
+
+  const filteredProducts = products?.filter(p =>
+    p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase())
+  ) ?? [];
+
+  const addToCart = (product: any) => {
+    setCart(prev => {
+      const existing = prev.find(i => i.productId === product.id);
+      if (existing) return prev.map(i => i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i);
+      return [...prev, { productId: product.id, productName: product.name, quantity: 1, unitPrice: Number(product.price) }];
+    });
+  };
+
+  const updateQty = (productId: number, qty: number) => {
+    if (qty <= 0) setCart(prev => prev.filter(i => i.productId !== productId));
+    else setCart(prev => prev.map(i => i.productId === productId ? { ...i, quantity: qty } : i));
+  };
+
+  const subtotal = cart.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
+  const total = subtotal - discount + tax;
+
+  const handleSubmit = () => {
+    if (cart.length === 0) return;
+    createSale.mutate({
+      data: {
+        items: cart.map(i => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice })),
+        paymentMethod,
+        staffId: staffId ? Number(staffId) : undefined,
+        discount,
+        tax,
+      }
+    }, {
+      onSuccess: (sale) => {
+        queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
+        setCompleted({ receiptNumber: (sale as any).receiptNumber, total: (sale as any).totalAmount });
+      }
+    });
+  };
+
+  if (completed) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Card className="w-full max-w-md text-center">
+          <CardHeader>
+            <CardTitle className="text-2xl text-primary">Sale Complete</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground">Receipt Number</p>
+            <p className="text-2xl font-mono font-bold">{completed.receiptNumber}</p>
+            <p className="text-3xl font-bold">${completed.total.toFixed(2)}</p>
+            <Separator />
+            <div className="flex gap-3">
+              <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); }}>New Sale</Button>
+              <Button variant="outline" className="flex-1" onClick={() => setLocation("/sales")}>View Sales</Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">New Sale</h1>
+        <p className="text-muted-foreground mt-1">Add products and complete the transaction.</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* Product list */}
+        <div className="lg:col-span-3 space-y-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input placeholder="Search products by name or SKU..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[500px] overflow-y-auto pr-1">
+            {loadingProducts ? (
+              <div className="col-span-full flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+            ) : filteredProducts.map(p => (
+              <button
+                key={p.id}
+                onClick={() => addToCart(p)}
+                disabled={p.stock <= 0}
+                className="text-left p-3 border rounded-md hover:border-primary hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <p className="font-medium text-sm line-clamp-1">{p.name}</p>
+                <p className="text-xs text-muted-foreground">{p.sku}</p>
+                <p className="text-sm font-bold text-primary mt-1">${Number(p.price).toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">Stock: {p.stock}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Cart */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><ShoppingCart className="w-5 h-5" /> Cart ({cart.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {cart.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8 text-sm">Add products to start a sale</p>
+            ) : (
+              <div className="space-y-3 max-h-[280px] overflow-y-auto">
+                {cart.map(item => (
+                  <div key={item.productId} className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{item.productName}</p>
+                      <p className="text-xs text-muted-foreground">${item.unitPrice.toFixed(2)} each</p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity - 1)}><Minus className="w-3 h-3" /></Button>
+                      <span className="w-7 text-center text-sm font-medium">{item.quantity}</span>
+                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity + 1)}><Plus className="w-3 h-3" /></Button>
+                    </div>
+                    <p className="w-16 text-right text-sm font-semibold">${(item.quantity * item.unitPrice).toFixed(2)}</p>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => updateQty(item.productId, 0)}><Trash2 className="w-3 h-3" /></Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <Separator />
+
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Discount ($)</label>
+                  <Input type="number" min="0" step="0.01" value={discount} onChange={e => setDiscount(Number(e.target.value))} className="h-8 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Tax ($)</label>
+                  <Input type="number" min="0" step="0.01" value={tax} onChange={e => setTax(Number(e.target.value))} className="h-8 text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
+              {discount > 0 && <div className="flex justify-between text-muted-foreground"><span>Discount</span><span>-${discount.toFixed(2)}</span></div>}
+              {tax > 0 && <div className="flex justify-between text-muted-foreground"><span>Tax</span><span>+${tax.toFixed(2)}</span></div>}
+              <div className="flex justify-between font-bold text-base border-t pt-1 mt-1"><span>Total</span><span>${total.toFixed(2)}</span></div>
+            </div>
+
+            <div className="space-y-2">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Payment Method</label>
+                <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cash">Cash</SelectItem>
+                    <SelectItem value="card">Card</SelectItem>
+                    <SelectItem value="transfer">Bank Transfer</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Cashier (optional)</label>
+                <Select value={staffId} onValueChange={setStaffId}>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select staff" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {staff?.filter(s => s.isActive).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Button className="w-full" onClick={handleSubmit} disabled={cart.length === 0 || createSale.isPending}>
+              {createSale.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Complete Sale — ${total.toFixed(2)}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
