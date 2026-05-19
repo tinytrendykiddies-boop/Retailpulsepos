@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useListProducts, useListCategories, useCreateProduct, useUpdateProduct, useDeleteProduct, getListProductsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +12,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle } from "lucide-react";
 import { format } from "date-fns";
+import * as XLSX from "xlsx";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -26,12 +30,137 @@ const schema = z.object({
   unit: z.string().optional(),
 });
 
+// ----- Import Modal -----
+function ImportModal({ onClose }: { onClose: () => void }) {
+  const { store } = useAuth();
+  const queryClient = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<any[]>([]);
+  const [fileName, setFileName] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [result, setResult] = useState<{ success: number; failed: number; errors: string[] } | null>(null);
+
+  const isEnterprise = store?.plan === "enterprise";
+  const batchLimit = isEnterprise ? Infinity : 50;
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const data = new Uint8Array(ev.target!.result as ArrayBuffer);
+      const workbook = XLSX.read(data, { type: "array" });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" }) as any[];
+      setPreview(rows.slice(0, isEnterprise ? rows.length : 50));
+    };
+    reader.readAsArrayBuffer(file);
+    setResult(null);
+  };
+
+  const handleImport = async () => {
+    if (!preview.length) return;
+    setImporting(true);
+    try {
+      const res = await fetch(`${BASE}/api/products/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ products: preview }),
+      });
+      const data = await res.json();
+      setResult(data);
+      if (data.success > 0) queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+    } catch {
+      setResult({ success: 0, failed: preview.length, errors: ["Network error"] });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const REQUIRED_COLS = ["name", "sku", "price"];
+  const hasRequiredCols = preview.length > 0 && REQUIRED_COLS.every(c => c in preview[0]);
+
+  return (
+    <div className="space-y-4">
+      {!isEnterprise && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Crown className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+          <div>
+            <span className="font-medium text-amber-900">Basic/Pro plan:</span>{" "}
+            <span className="text-amber-700">Import is limited to 50 products per batch. Upgrade to Enterprise for unlimited bulk import.</span>
+          </div>
+        </div>
+      )}
+
+      <div className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => fileRef.current?.click()}>
+        <FileSpreadsheet className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+        <p className="font-medium">{fileName || "Click to select CSV or Excel file"}</p>
+        <p className="text-xs text-muted-foreground mt-1">Required columns: name, sku, price · Optional: costPrice, stock, unit, description</p>
+        <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleFile} />
+      </div>
+
+      {!hasRequiredCols && preview.length > 0 && (
+        <div className="text-sm text-destructive bg-destructive/10 px-4 py-2 rounded-lg">
+          Missing required columns. Your file needs at least: name, sku, price
+        </div>
+      )}
+
+      {hasRequiredCols && (
+        <>
+          <div className="text-sm text-muted-foreground">
+            Preview: <strong>{preview.length}</strong> product{preview.length !== 1 ? "s" : ""} ready to import
+            {!isEnterprise && preview.length >= 50 && <span className="text-amber-600"> (capped at 50 for your plan)</span>}
+          </div>
+          <div className="overflow-auto max-h-[240px] border rounded-lg text-xs">
+            <table className="w-full">
+              <thead className="bg-muted sticky top-0">
+                <tr>{Object.keys(preview[0]).slice(0, 6).map(k => <th key={k} className="px-3 py-2 text-left font-medium">{k}</th>)}</tr>
+              </thead>
+              <tbody>
+                {preview.slice(0, 20).map((row, i) => (
+                  <tr key={i} className="border-t hover:bg-muted/30">
+                    {Object.values(row).slice(0, 6).map((v: any, j) => <td key={j} className="px-3 py-1.5 text-muted-foreground">{String(v).slice(0, 30)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {result && (
+        <div className={`rounded-lg px-4 py-3 text-sm ${result.success > 0 ? "bg-emerald-50 border border-emerald-200" : "bg-destructive/10 border border-destructive/20"}`}>
+          <div className="flex items-center gap-2 font-medium">
+            {result.success > 0 ? <CheckCircle className="w-4 h-4 text-emerald-600" /> : <XCircle className="w-4 h-4 text-destructive" />}
+            Imported {result.success} products successfully{result.failed > 0 ? `, ${result.failed} failed` : ""}
+          </div>
+          {result.errors.slice(0, 3).map((e, i) => <p key={i} className="text-muted-foreground text-xs mt-1">{e}</p>)}
+        </div>
+      )}
+
+      <div className="flex justify-end gap-3">
+        <Button variant="outline" onClick={onClose}>Close</Button>
+        {hasRequiredCols && !result && (
+          <Button onClick={handleImport} disabled={importing} className="gap-2">
+            {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            Import {preview.length} Products
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function Inventory() {
   const queryClient = useQueryClient();
+  const { store } = useAuth();
   const [search, setSearch] = useState("");
   const [lowStock, setLowStock] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const { data: products, isLoading } = useListProducts({ search: search || undefined, lowStock: lowStock || undefined });
   const { data: categories } = useListCategories();
@@ -140,30 +269,52 @@ export default function Inventory() {
     </Form>
   );
 
+  const planLimit = store?.plan === "pro" ? 1500 : store?.plan === "enterprise" ? null : 1000;
+  const productCount = products?.length ?? 0;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Inventory</h1>
-          <p className="text-muted-foreground mt-1">Manage your products and stock levels.</p>
+          <p className="text-muted-foreground mt-1">
+            {planLimit ? `${productCount} / ${planLimit} products` : `${productCount} products`}
+            <span className="ml-2 capitalize text-xs bg-muted px-2 py-0.5 rounded-full">{store?.plan || "trial"} plan</span>
+          </p>
         </div>
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => { setEditingProduct(null); form.reset({ name: "", sku: "", description: "", price: 0, costPrice: 0, stock: 0, reorderLevel: 5, unit: "piece" }); }}>
-              <Plus className="w-4 h-4 mr-2" /> Add Product
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader><DialogTitle>Add Product</DialogTitle></DialogHeader>
-            <ProductForm isEdit={false} />
-          </DialogContent>
-        </Dialog>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} className="gap-2">
+            <FileSpreadsheet className="w-4 h-4" /> Import CSV/Excel
+          </Button>
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => { setEditingProduct(null); form.reset({ name: "", sku: "", description: "", price: 0, costPrice: 0, stock: 0, reorderLevel: 5, unit: "piece" }); }}>
+                <Plus className="w-4 h-4 mr-2" /> Add Product
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader><DialogTitle>Add Product</DialogTitle></DialogHeader>
+              <ProductForm isEdit={false} />
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Dialog open={!!editingProduct} onOpenChange={(o) => !o && setEditingProduct(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>Edit Product</DialogTitle></DialogHeader>
           <ProductForm isEdit={true} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5" /> Import Products from CSV/Excel
+            </DialogTitle>
+          </DialogHeader>
+          <ImportModal onClose={() => setIsImportOpen(false)} />
         </DialogContent>
       </Dialog>
 

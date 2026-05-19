@@ -18,6 +18,9 @@ import Expenses from "@/pages/expenses";
 import Returns from "@/pages/returns";
 import Reports from "@/pages/reports";
 import Admin from "@/pages/admin";
+import Attendance from "@/pages/attendance";
+import Checklists from "@/pages/checklists";
+import Addons from "@/pages/addons";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Subscribe from "@/pages/subscribe";
@@ -73,6 +76,9 @@ function AppRoutes() {
         <Route path="/expenses" component={Expenses} />
         <Route path="/returns" component={Returns} />
         <Route path="/reports" component={Reports} />
+        <Route path="/attendance" component={Attendance} />
+        <Route path="/checklists" component={Checklists} />
+        <Route path="/addons" component={Addons} />
         <Route path="/admin" component={Admin} />
         <Route path="/subscribe" component={Subscribe} />
         <Route component={NotFound} />

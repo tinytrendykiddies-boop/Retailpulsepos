@@ -27,11 +27,15 @@ import {
   UserCircle,
   Shield,
   AlertTriangle,
+  Clock,
+  ClipboardList,
+  Sparkles,
 } from "lucide-react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { user, store, logout, trialDaysLeft, hasActiveSubscription } = useAuth();
+  const isEnterprise = store?.plan === "enterprise";
 
   const navigation = [
     { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -45,6 +49,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { name: "Expenses", href: "/expenses", icon: Receipt },
     { name: "Returns", href: "/returns", icon: Undo },
     { name: "Reports", href: "/reports", icon: BarChart3 },
+  ];
+
+  const enterpriseNav = [
+    { name: "Attendance", href: "/attendance", icon: Clock },
+    { name: "Checklists", href: "/checklists", icon: ClipboardList },
+  ];
+
+  const adminNav = [
     ...(user?.role === "admin" || user?.role === "superadmin"
       ? [{ name: "Admin", href: "/admin", icon: Shield }]
       : []),
@@ -53,6 +65,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => {
     if (href === "/") return location === "/";
     return location.startsWith(href);
+  };
+
+  const NavLink = ({ item }: { item: { name: string; href: string; icon: any } }) => {
+    const active = isActive(item.href);
+    return (
+      <Link
+        href={item.href}
+        className={`flex items-center px-3 py-2.5 rounded-md transition-colors text-sm font-medium ${
+          active
+            ? "bg-sidebar-primary text-sidebar-primary-foreground"
+            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        }`}
+      >
+        <item.icon className="mr-3 h-5 w-5" />
+        {item.name}
+      </Link>
+    );
   };
 
   return (
@@ -76,23 +105,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-          {navigation.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={`flex items-center px-3 py-2.5 rounded-md transition-colors text-sm font-medium ${
-                  active
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                }`}
-              >
-                <item.icon className="mr-3 h-5 w-5" />
-                {item.name}
-              </Link>
-            );
-          })}
+          {navigation.map((item) => <NavLink key={item.name} item={item} />)}
+
+          {/* Enterprise section */}
+          <div className="pt-3 pb-1">
+            <div className="flex items-center gap-1.5 px-3 mb-1">
+              <span className="text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider">Enterprise</span>
+              {!isEnterprise && <span className="text-xs bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">Pro</span>}
+            </div>
+            {enterpriseNav.map((item) => <NavLink key={item.name} item={item} />)}
+            <NavLink item={{ name: "Add-ons", href: "/addons", icon: Sparkles }} />
+          </div>
+
+          {adminNav.map((item) => <NavLink key={item.name} item={item} />)}
         </nav>
 
         {/* User menu */}

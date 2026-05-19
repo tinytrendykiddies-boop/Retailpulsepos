@@ -1,9 +1,16 @@
 import { Router } from "express";
 import { db, productsTable, categoriesTable } from "@workspace/db";
-import { eq, and, lte, ilike, SQL } from "drizzle-orm";
+import { eq, and, lte, ilike, sql, SQL } from "drizzle-orm";
 import { CreateProductBody, UpdateProductBody, GetProductParams, UpdateProductParams, DeleteProductParams, ListProductsQueryParams } from "@workspace/api-zod";
 
 const router = Router();
+
+const PLAN_LIMITS: Record<string, number> = {
+  basic: 1000,
+  pro: 1500,
+  enterprise: Infinity,
+  trial: Infinity,
+};
 
 function formatProduct(r: typeof productsTable.$inferSelect, categoryName?: string | null) {
   return {
@@ -22,24 +29,36 @@ function formatProduct(r: typeof productsTable.$inferSelect, categoryName?: stri
   };
 }
 
+async function checkProductLimit(req: any, res: any, addCount = 1): Promise<boolean> {
+  const plan = req.store?.plan || "trial";
+  const limit = PLAN_LIMITS[plan] ?? 1000;
+  if (!isFinite(limit)) return true;
+
+  const [{ count }] = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(productsTable);
+  if ((count + addCount) > limit) {
+    res.status(403).json({
+      error: `Product limit reached for ${plan} plan (${limit} products). Upgrade to add more.`,
+      limit,
+      current: count,
+    });
+    return false;
+  }
+  return true;
+}
+
 router.get("/", async (req, res) => {
   const q = ListProductsQueryParams.safeParse(req.query);
   const filters: SQL[] = [];
   if (q.success) {
     if (q.data.categoryId) filters.push(eq(productsTable.categoryId, q.data.categoryId));
     if (q.data.lowStock === true || String(q.data.lowStock) === "true") {
-      // stock <= reorderLevel
       filters.push(lte(productsTable.stock, productsTable.reorderLevel));
     }
     if (q.data.search) filters.push(ilike(productsTable.name, `%${q.data.search}%`));
   }
 
-  // Join with categories
   const rows = await db
-    .select({
-      product: productsTable,
-      categoryName: categoriesTable.name,
-    })
+    .select({ product: productsTable, categoryName: categoriesTable.name })
     .from(productsTable)
     .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
     .where(filters.length ? and(...filters) : undefined)
@@ -48,15 +67,76 @@ router.get("/", async (req, res) => {
   return res.json(rows.map(r => formatProduct(r.product, r.categoryName)));
 });
 
+// GET /api/products/count
+router.get("/count", async (req, res) => {
+  const [{ count }] = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(productsTable);
+  const plan = (req as any).store?.plan || "trial";
+  const limit = PLAN_LIMITS[plan] ?? 1000;
+  return res.json({ count, limit: isFinite(limit) ? limit : null, plan });
+});
+
 router.post("/", async (req, res) => {
   const parsed = CreateProductBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
+  if (!await checkProductLimit(req, res, 1)) return;
   const [row] = await db.insert(productsTable).values({
     ...parsed.data,
     price: String(parsed.data.price),
     costPrice: String(parsed.data.costPrice),
   }).returning();
   return res.status(201).json(formatProduct(row));
+});
+
+// POST /api/products/import — bulk import (Enterprise only for >50, others max 50)
+router.post("/import", async (req, res) => {
+  const plan = (req as any).store?.plan || "trial";
+  const { products } = req.body;
+
+  if (!Array.isArray(products) || products.length === 0) {
+    return res.status(400).json({ error: "products[] array required" });
+  }
+
+  const maxBatch = plan === "enterprise" ? Infinity : 50;
+  if (!isFinite(maxBatch) ? false : products.length > maxBatch) {
+    return res.status(403).json({
+      error: `Your plan allows importing up to ${maxBatch} products at a time. Upgrade to Enterprise for unlimited bulk import.`,
+    });
+  }
+
+  if (!await checkProductLimit(req, res, products.length)) return;
+
+  const results = { success: 0, failed: 0, errors: [] as string[] };
+
+  for (const p of products) {
+    try {
+      const parsed = CreateProductBody.safeParse({
+        name: p.name,
+        sku: p.sku,
+        price: Number(p.price || 0),
+        costPrice: Number(p.costPrice || p.cost_price || p.cost || 0),
+        stock: Number(p.stock || p.quantity || 0),
+        reorderLevel: Number(p.reorderLevel || p.reorder_level || 5),
+        unit: p.unit || "piece",
+        description: p.description || undefined,
+      });
+      if (!parsed.success) {
+        results.failed++;
+        results.errors.push(`Row "${p.name}": ${parsed.error.issues[0]?.message}`);
+        continue;
+      }
+      await db.insert(productsTable).values({
+        ...parsed.data,
+        price: String(parsed.data.price),
+        costPrice: String(parsed.data.costPrice),
+      }).onConflictDoNothing();
+      results.success++;
+    } catch (e: any) {
+      results.failed++;
+      results.errors.push(`Row "${p.name}": ${e.message}`);
+    }
+  }
+
+  return res.json(results);
 });
 
 router.get("/:id", async (req, res) => {

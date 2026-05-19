@@ -12,6 +12,8 @@ import staffRouter from "./staff";
 import expensesRouter from "./expenses";
 import returnsRouter from "./returns";
 import dashboardRouter from "./dashboard";
+import attendanceRouter from "./attendance";
+import checklistsRouter from "./checklists";
 import { requireAuth, requireSubscription } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -21,7 +23,7 @@ router.use(healthRouter);
 router.use("/auth", authRouter);
 router.use("/subscriptions", subscriptionsRouter);
 
-// Admin routes (auth only, no subscription check needed)
+// Admin routes (auth only)
 router.use("/admin", adminRouter);
 
 // Protected business routes — require auth + active subscription
@@ -34,5 +36,7 @@ router.use("/staff", requireAuth, requireSubscription, staffRouter);
 router.use("/expenses", requireAuth, requireSubscription, expensesRouter);
 router.use("/returns", requireAuth, requireSubscription, returnsRouter);
 router.use("/dashboard", requireAuth, requireSubscription, dashboardRouter);
+router.use("/attendance", requireAuth, requireSubscription, attendanceRouter);
+router.use("/checklists", requireAuth, requireSubscription, checklistsRouter);
 
 export default router;

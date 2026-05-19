@@ -3,36 +3,62 @@ import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Loader2, BarChart3, AlertTriangle } from "lucide-react";
+import { CheckCircle, Loader2, BarChart3, AlertTriangle, Crown } from "lucide-react";
 import { useLocation } from "wouter";
 
 const PLANS = [
   {
     id: "basic",
     name: "Basic",
-    price: 9900,
+    price: 7500,
     description: "Perfect for small shops",
-    features: ["Up to 500 products", "Sales & Inventory", "Basic Reports", "1 Staff Account"],
+    features: [
+      "1,000 product limit",
+      "Sales & Inventory",
+      "Basic Reports",
+      "1 Staff Account",
+      "50-product CSV import",
+    ],
     color: "border-slate-200",
   },
   {
     id: "pro",
     name: "Pro",
-    price: 24900,
+    price: 12000,
     description: "For growing businesses",
-    features: ["Unlimited products", "Full POS Features", "Advanced Reports", "5 Staff Accounts", "P&L Analytics"],
+    features: [
+      "1,500 product limit",
+      "Full POS Features",
+      "P&L Analytics",
+      "5 Staff Accounts",
+      "50-product CSV import",
+    ],
     color: "border-primary",
     popular: true,
   },
   {
     id: "enterprise",
     name: "Enterprise",
-    price: 49900,
+    price: 28000,
     description: "For large operations",
-    features: ["Everything in Pro", "Unlimited Staff", "Priority Support", "Custom Reports", "API Access"],
-    color: "border-slate-200",
+    features: [
+      "Unlimited products",
+      "Unlimited Staff",
+      "Bulk CSV/Excel Import",
+      "Attendance Tracking",
+      "Checklist Management",
+      "PDF/Excel Export",
+      "Advanced Analytics",
+      "Email Notifications",
+      "Multi-Branch Management",
+      "Priority Support",
+    ],
+    color: "border-amber-400",
+    enterprise: true,
   },
 ];
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export default function Subscribe() {
   const { store, refetch } = useAuth();
@@ -40,15 +66,10 @@ export default function Subscribe() {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-  // Handle Paystack callback verification
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("reference");
-    if (reference) {
-      verifyPayment(reference);
-    }
+    if (reference) verifyPayment(reference);
   }, []);
 
   const verifyPayment = async (reference: string) => {
@@ -56,22 +77,14 @@ export default function Subscribe() {
     try {
       const res = await fetch(`${BASE}/api/subscriptions/verify/${reference}`, { credentials: "include" });
       const data = await res.json();
-      if (res.ok) {
-        await refetch();
-        setLocation("/");
-      } else {
-        setError(data.error || "Payment verification failed");
-      }
-    } catch {
-      setError("Verification failed. Please contact support.");
-    } finally {
-      setLoading(null);
-    }
+      if (res.ok) { await refetch(); setLocation("/"); }
+      else setError(data.error || "Payment verification failed");
+    } catch { setError("Verification failed. Please contact support."); }
+    finally { setLoading(null); }
   };
 
   const handleSubscribe = async (planId: string) => {
-    setLoading(planId);
-    setError("");
+    setLoading(planId); setError("");
     try {
       const callbackUrl = `${window.location.origin}${BASE}/subscribe`;
       const res = await fetch(`${BASE}/api/subscriptions/initialize`, {
@@ -83,15 +96,15 @@ export default function Subscribe() {
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Failed to initialize payment"); return; }
       window.location.href = data.authorizationUrl;
-    } catch {
-      setError("Payment initialization failed. Please try again.");
-    } finally {
-      setLoading(null);
-    }
+    } catch { setError("Payment initialization failed. Please try again."); }
+    finally { setLoading(null); }
   };
 
   const trialEndsAt = store?.trialEndsAt ? new Date(store.trialEndsAt) : null;
   const trialExpired = trialEndsAt && trialEndsAt < new Date();
+  const trialDays = trialEndsAt && !trialExpired
+    ? Math.ceil((trialEndsAt.getTime() - Date.now()) / 86400000)
+    : 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-indigo-950 flex flex-col items-center justify-center p-6">
@@ -103,26 +116,35 @@ export default function Subscribe() {
           <span className="text-2xl font-bold text-white">RetailPulse</span>
         </div>
 
-        {trialExpired ? (
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-full text-sm mb-4">
-              <AlertTriangle className="w-4 h-4" />
-              Your 7-day free trial has ended
-            </div>
-            <h1 className="text-3xl font-bold text-white mb-2">Choose a plan to continue</h1>
-            <p className="text-slate-400">Your data is safe — subscribe to regain full access.</p>
-          </div>
-        ) : (
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-white mb-2">Upgrade your plan</h1>
-            <p className="text-slate-400">Unlock all features and grow your business.</p>
-          </div>
-        )}
+        <div className="text-center mb-8">
+          {trialExpired ? (
+            <>
+              <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-full text-sm mb-4">
+                <AlertTriangle className="w-4 h-4" />
+                Your 7-day free trial has ended
+              </div>
+              <h1 className="text-3xl font-bold text-white mb-2">Choose a plan to continue</h1>
+              <p className="text-slate-400">Your data is safe — subscribe to regain full access.</p>
+            </>
+          ) : trialDays > 0 ? (
+            <>
+              <div className="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-300 px-4 py-2 rounded-full text-sm mb-4">
+                <CheckCircle className="w-4 h-4" />
+                {trialDays} day{trialDays !== 1 ? "s" : ""} left in your free trial
+              </div>
+              <h1 className="text-3xl font-bold text-white mb-2">Upgrade your plan</h1>
+              <p className="text-slate-400">Unlock more features and scale your business.</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-3xl font-bold text-white mb-2">Choose your plan</h1>
+              <p className="text-slate-400">All plans include a 7-day free trial.</p>
+            </>
+          )}
+        </div>
 
         {error && (
-          <div className="max-w-lg mx-auto mb-6 bg-destructive/20 text-red-300 px-4 py-3 rounded-lg text-sm text-center">
-            {error}
-          </div>
+          <div className="max-w-lg mx-auto mb-6 bg-destructive/20 text-red-300 px-4 py-3 rounded-lg text-sm text-center">{error}</div>
         )}
 
         {loading === "verifying" ? (
@@ -133,10 +155,15 @@ export default function Subscribe() {
         ) : (
           <div className="grid md:grid-cols-3 gap-6 mb-8">
             {PLANS.map(plan => (
-              <Card key={plan.id} className={`relative ${plan.popular ? "border-2 border-primary shadow-lg shadow-primary/20" : ""}`}>
+              <Card key={plan.id} className={`relative ${plan.popular ? "border-2 border-primary shadow-lg shadow-primary/20" : plan.enterprise ? "border-2 border-amber-400 shadow-lg shadow-amber-400/20" : ""}`}>
                 {plan.popular && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                     <Badge className="bg-primary text-white px-3">Most Popular</Badge>
+                  </div>
+                )}
+                {plan.enterprise && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                    <Badge className="bg-amber-500 text-white px-3 gap-1"><Crown className="w-3 h-3" /> Enterprise</Badge>
                   </div>
                 )}
                 <CardHeader>
@@ -151,29 +178,26 @@ export default function Subscribe() {
                   <ul className="space-y-2">
                     {plan.features.map(f => (
                       <li key={f} className="flex items-center gap-2 text-sm">
-                        <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                        <CheckCircle className={`w-4 h-4 flex-shrink-0 ${plan.enterprise ? "text-amber-500" : "text-emerald-500"}`} />
                         {f}
                       </li>
                     ))}
                   </ul>
                   <Button
-                    className="w-full"
+                    className={`w-full ${plan.enterprise ? "bg-amber-500 hover:bg-amber-600 text-white" : ""}`}
                     variant={plan.popular ? "default" : "outline"}
                     onClick={() => handleSubscribe(plan.id)}
                     disabled={!!loading}
                   >
                     {loading === plan.id ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                    Subscribe with Paystack
+                    {plan.enterprise ? <><Crown className="w-4 h-4 mr-1" /> Subscribe</> : "Subscribe with Paystack"}
                   </Button>
                 </CardContent>
               </Card>
             ))}
           </div>
         )}
-
-        <div className="text-center text-slate-400 text-sm">
-          <p>Secure payments powered by Paystack. Cancel anytime.</p>
-        </div>
+        <div className="text-center text-slate-400 text-sm">Secure payments powered by Paystack · Cancel anytime</div>
       </div>
     </div>
   );

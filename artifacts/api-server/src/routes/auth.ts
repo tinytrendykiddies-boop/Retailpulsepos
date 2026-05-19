@@ -121,15 +121,22 @@ router.get("/store-users", requireAuth, async (req, res) => {
 });
 
 // POST /api/auth/invite - invite a staff/manager user (admin only)
+// Auto-generates a temporary password and returns it so admin can share with invitee
 router.post("/invite", requireAuth, async (req, res) => {
-  if (req.user!.role !== "admin") return res.status(403).json({ error: "Admin only" });
-  const { name, email, password, role } = req.body;
-  if (!name || !email || !password) return res.status(400).json({ error: "Name, email, password required" });
+  if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
+    return res.status(403).json({ error: "Admin only" });
+  }
+  const { name, email, role } = req.body;
+  if (!name || !email) return res.status(400).json({ error: "Name and email required" });
 
   const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
   if (existing.length > 0) return res.status(409).json({ error: "Email already in use" });
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  // Generate a readable temp password
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  const tempPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+
+  const passwordHash = await bcrypt.hash(tempPassword, 12);
   const [user] = await db.insert(usersTable).values({
     storeId: req.user!.storeId,
     name,
@@ -138,7 +145,13 @@ router.post("/invite", requireAuth, async (req, res) => {
     role: role || "staff",
   }).returning();
 
-  return res.status(201).json({ id: user.id, name: user.name, email: user.email, role: user.role });
+  return res.status(201).json({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    tempPassword,
+  });
 });
 
 export default router;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useListStaff, useCreateStaff, useUpdateStaff, useDeleteStaff, getListStaffQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,7 +13,9 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2 } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy } from "lucide-react";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -22,6 +25,105 @@ const schema = z.object({
   isActive: z.boolean().default(true),
 });
 
+const inviteSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email("Email is required"),
+  role: z.enum(["admin", "manager", "staff"]),
+});
+
+// ---- Invite Staff Modal ----
+function InviteModal({ onClose }: { onClose: () => void }) {
+  const { user } = useAuth();
+  const [inviteResult, setInviteResult] = useState<{ email: string; tempPassword: string } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const form = useForm<z.infer<typeof inviteSchema>>({
+    resolver: zodResolver(inviteSchema),
+    defaultValues: { name: "", email: "", role: "staff" },
+  });
+
+  const handleInvite = async (data: z.infer<typeof inviteSchema>) => {
+    setLoading(true); setError("");
+    try {
+      const res = await fetch(`${BASE}/api/auth/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      });
+      const result = await res.json();
+      if (!res.ok) { setError(result.error || "Invite failed"); return; }
+      setInviteResult(result);
+    } catch { setError("Network error. Please try again."); }
+    finally { setLoading(false); }
+  };
+
+  const copyCredentials = () => {
+    if (!inviteResult) return;
+    const text = `You've been invited to RetailPulse!\n\nEmail: ${inviteResult.email}\nTemporary Password: ${inviteResult.tempPassword}\n\nPlease log in and change your password.`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (inviteResult) {
+    return (
+      <div className="space-y-5 text-center py-4">
+        <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
+          <Check className="w-8 h-8 text-emerald-600" />
+        </div>
+        <div>
+          <h3 className="font-bold text-lg">Invitation Created!</h3>
+          <p className="text-sm text-muted-foreground mt-1">Share these credentials with <strong>{inviteResult.email}</strong></p>
+        </div>
+        <div className="bg-muted rounded-xl p-4 text-left text-sm space-y-2">
+          <div className="flex justify-between"><span className="text-muted-foreground">Email:</span><span className="font-medium">{inviteResult.email}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Temp Password:</span><span className="font-mono font-bold text-primary">{inviteResult.tempPassword}</span></div>
+        </div>
+        <Button onClick={copyCredentials} variant="outline" className="w-full gap-2">
+          {copied ? <><Check className="w-4 h-4 text-emerald-500" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy Credentials</>}
+        </Button>
+        <Button onClick={onClose} className="w-full">Done</Button>
+      </div>
+    );
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleInvite)} className="space-y-4">
+        <FormField control={form.control} name="name" render={({ field }) => (
+          <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} placeholder="Amaka Johnson" /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="email" render={({ field }) => (
+          <FormItem><FormLabel>Email Address</FormLabel><FormControl><Input type="email" {...field} placeholder="amaka@yourstore.com" /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="role" render={({ field }) => (
+          <FormItem><FormLabel>Role</FormLabel>
+            <Select onValueChange={field.onChange} value={field.value}>
+              <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+              <SelectContent>
+                <SelectItem value="staff">Staff</SelectItem>
+                <SelectItem value="manager">Manager</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )} />
+        {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>}
+        <p className="text-xs text-muted-foreground">A temporary password will be generated. Share it securely with the new staff member.</p>
+        <Button type="submit" className="w-full gap-2" disabled={loading}>
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+          Send Invitation
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// ---- Main Staff Page ----
 export default function Staff() {
   const queryClient = useQueryClient();
   const { data: staffList, isLoading } = useListStaff();
@@ -30,6 +132,7 @@ export default function Staff() {
   const deleteStaff = useDeleteStaff();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const form = useForm<z.infer<typeof schema>>({
@@ -38,196 +141,107 @@ export default function Staff() {
   });
 
   const onSubmit = (data: z.infer<typeof schema>) => {
-    if (editingId) {
-      updateStaff.mutate({ id: editingId, data }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() });
-          setEditingId(null);
-          form.reset();
-        }
+    const payload = { ...data, email: data.email || undefined, phone: data.phone || undefined };
+    if (editingId !== null) {
+      updateStaff.mutate({ id: editingId, data: payload }, {
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }); setEditingId(null); form.reset(); },
       });
     } else {
-      createStaff.mutate({ data }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() });
-          setIsCreateOpen(false);
-          form.reset();
-        }
+      createStaff.mutate({ data: payload }, {
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }); setIsCreateOpen(false); form.reset(); },
       });
     }
   };
 
-  const handleEdit = (staff: any) => {
-    setEditingId(staff.id);
-    form.reset({ name: staff.name, email: staff.email || "", phone: staff.phone || "", role: staff.role, isActive: staff.isActive });
+  const handleEdit = (s: any) => {
+    setEditingId(s.id);
+    form.reset({ name: s.name, email: s.email || "", phone: s.phone || "", role: s.role, isActive: s.isActive });
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure?")) {
-      deleteStaff.mutate({ id }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() });
-        }
-      });
+    if (confirm("Remove this staff member?")) {
+      deleteStaff.mutate({ id }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }) });
     }
   };
+
+  const StaffForm = ({ isEdit }: { isEdit: boolean }) => (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField control={form.control} name="name" render={({ field }) => (
+          <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="email" render={({ field }) => (
+            <FormItem><FormLabel>Email (optional)</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="phone" render={({ field }) => (
+            <FormItem><FormLabel>Phone (optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="role" render={({ field }) => (
+          <FormItem><FormLabel>Role</FormLabel>
+            <Select onValueChange={field.onChange} value={field.value}>
+              <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+              <SelectContent>
+                {["Cashier", "Supervisor", "Manager", "Accountant", "Driver", "Security", "Other"].map(r => (
+                  <SelectItem key={r} value={r}>{r}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="isActive" render={({ field }) => (
+          <FormItem className="flex items-center justify-between rounded-lg border p-3 shadow-sm">
+            <FormLabel className="font-normal">Active</FormLabel>
+            <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+          </FormItem>
+        )} />
+        <Button type="submit" className="w-full" disabled={isEdit ? updateStaff.isPending : createStaff.isPending}>
+          {isEdit ? "Update Staff" : "Add Staff Member"}
+        </Button>
+      </form>
+    </Form>
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Staff</h1>
-          <p className="text-muted-foreground mt-1">Manage employees and their roles.</p>
+          <p className="text-muted-foreground mt-1">Manage your team members and access.</p>
         </div>
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => { setEditingId(null); form.reset({ name: "", email: "", phone: "", role: "Cashier", isActive: true }); }}>
-              <Plus className="w-4 h-4 mr-2" /> Add Staff
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add Staff Member</DialogTitle>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Name</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl><Input {...field} type="email" /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Phone</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="role"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Role</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="Admin">Admin</SelectItem>
-                          <SelectItem value="Manager">Manager</SelectItem>
-                          <SelectItem value="Cashier">Cashier</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" className="w-full" disabled={createStaff.isPending}>Save</Button>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setIsInviteOpen(true)} className="gap-2">
+            <Mail className="w-4 h-4" /> Invite Staff
+          </Button>
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => { setEditingId(null); form.reset({ name: "", email: "", phone: "", role: "Cashier", isActive: true }); }}>
+                <Plus className="w-4 h-4 mr-2" /> Add Staff
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Add Staff Member</DialogTitle></DialogHeader>
+              <StaffForm isEdit={false} />
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
-      <Dialog open={editingId !== null} onOpenChange={(o) => !o && setEditingId(null)}>
+      <Dialog open={!!editingId} onOpenChange={o => !o && setEditingId(null)}>
         <DialogContent>
+          <DialogHeader><DialogTitle>Edit Staff Member</DialogTitle></DialogHeader>
+          <StaffForm isEdit={true} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isInviteOpen} onOpenChange={setIsInviteOpen}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit Staff Member</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><UserPlus className="w-5 h-5" /> Invite Staff Member</DialogTitle>
           </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name</FormLabel>
-                    <FormControl><Input {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl><Input {...field} type="email" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone</FormLabel>
-                    <FormControl><Input {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Role</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Admin">Admin</SelectItem>
-                        <SelectItem value="Manager">Manager</SelectItem>
-                        <SelectItem value="Cashier">Cashier</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="isActive"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                    <div className="space-y-0.5">
-                      <FormLabel className="text-base">Active Status</FormLabel>
-                    </div>
-                    <FormControl>
-                      <Switch checked={field.value} onCheckedChange={field.onChange} />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={updateStaff.isPending}>Update</Button>
-            </form>
-          </Form>
+          <InviteModal onClose={() => setIsInviteOpen(false)} />
         </DialogContent>
       </Dialog>
 
@@ -244,28 +258,21 @@ export default function Staff() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-            ) : staffList?.length === 0 ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No staff members found</TableCell></TableRow>
-            ) : staffList?.map((staff) => (
-              <TableRow key={staff.id}>
-                <TableCell className="font-medium">{staff.name}</TableCell>
+              <TableRow><TableCell colSpan={5} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
+            ) : (staffList as any[])?.length === 0 ? (
+              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No staff yet. Add your first team member.</TableCell></TableRow>
+            ) : (staffList as any[])?.map((s: any) => (
+              <TableRow key={s.id}>
+                <TableCell className="font-medium">{s.name}</TableCell>
+                <TableCell><Badge variant="secondary">{s.role}</Badge></TableCell>
+                <TableCell className="text-sm text-muted-foreground">{s.email || s.phone || "—"}</TableCell>
                 <TableCell>
-                  <Badge variant={staff.role === 'Admin' ? 'default' : staff.role === 'Manager' ? 'secondary' : 'outline'}>
-                    {staff.role}
-                  </Badge>
+                  <Badge variant={s.isActive ? "default" : "secondary"}>{s.isActive ? "Active" : "Inactive"}</Badge>
                 </TableCell>
                 <TableCell>
-                  <div className="text-sm">{staff.email}</div>
-                  <div className="text-xs text-muted-foreground">{staff.phone}</div>
-                </TableCell>
-                <TableCell>
-                  {staff.isActive ? <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800">Active</Badge> : <Badge variant="outline" className="text-red-600 bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800">Inactive</Badge>}
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" onClick={() => handleEdit(staff)}><Edit className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDelete(staff.id)}><Trash2 className="w-4 h-4" /></Button>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => handleEdit(s)}><Edit className="w-4 h-4" /></Button>
+                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDelete(s.id)}><Trash2 className="w-4 h-4" /></Button>
                   </div>
                 </TableCell>
               </TableRow>
