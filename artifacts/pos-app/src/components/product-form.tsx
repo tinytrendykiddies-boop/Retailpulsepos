@@ -15,8 +15,8 @@ export const productSchema = z.object({
   name: z.string().min(1, "Product name is required"),
   sku: z.string().min(1, "SKU / Barcode is required"),
   description: z.string().optional(),
-  categoryId: z.string().optional(),
-  brand: z.string().optional(),
+  categoryId: z.string().min(1, "Category is required").refine(v => v !== "none", "Category is required"),
+  brand: z.string().min(1, "Brand is required"),
   price: z.coerce.number().min(0, "Selling price is required"),
   costPrice: z.coerce.number().min(0),
   stock: z.coerce.number().int().min(0),
@@ -113,12 +113,12 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
     }
   };
 
-  const requiredFields: (keyof ProductFormValues)[] = ["name", "sku", "price"];
+  const requiredFields: (keyof ProductFormValues)[] = ["name", "sku", "price", "brand", "categoryId"];
   const filledRequired = requiredFields.filter(f => {
     const v = watchedValues[f];
-    return v !== undefined && v !== null && v !== "" && Number(v) >= 0 && !(f === "price" && Number(v) === 0);
+    return v !== undefined && v !== null && v !== "" && v !== "none" && Number(v) >= 0 && !(f === "price" && Number(v) === 0);
   }).length;
-  const optionalFields: (keyof ProductFormValues)[] = ["categoryId", "costPrice", "stock", "reorderLevel", "unit", "description"];
+  const optionalFields: (keyof ProductFormValues)[] = ["costPrice", "stock", "reorderLevel", "unit", "description"];
   const filledOptional = optionalFields.filter(f => {
     const v = watchedValues[f];
     return v !== undefined && v !== null && v !== "" && Number(v) > 0;
@@ -239,11 +239,10 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
 
                 <FormField control={form.control} name="categoryId" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Category <span className="text-muted-foreground font-normal">(Optional)</span></FormLabel>
+                    <FormLabel className="after:content-['*'] after:text-destructive after:ml-0.5">Category</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger></FormControl>
                       <SelectContent>
-                        <SelectItem value="none">No category</SelectItem>
                         {categories?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
@@ -254,7 +253,7 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
 
                 <FormField control={form.control} name="brand" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Brand <span className="text-muted-foreground font-normal">(Optional)</span></FormLabel>
+                    <FormLabel className="after:content-['*'] after:text-destructive after:ml-0.5">Brand</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Input
@@ -269,7 +268,7 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
                         )}
                       </div>
                     </FormControl>
-                    <FieldHint>The manufacturer or brand name. Helps with filtering and stock reports.</FieldHint>
+                    <FieldHint>Who makes this product? (e.g., Nike, Samsung, Unilever, Indomie). Type to see existing brands or enter a new one.</FieldHint>
                     <FormMessage />
                   </FormItem>
                 )} />
