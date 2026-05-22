@@ -6,29 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
+import { ProductForm, PRODUCT_FORM_DEFAULTS, type ProductFormValues } from "@/components/product-form";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-const schema = z.object({
-  name: z.string().min(1, "Name is required"),
-  sku: z.string().min(1, "SKU is required"),
-  description: z.string().optional(),
-  categoryId: z.string().optional(),
-  price: z.coerce.number().min(0),
-  costPrice: z.coerce.number().min(0),
-  stock: z.coerce.number().int().min(0),
-  reorderLevel: z.coerce.number().int().min(0),
-  unit: z.string().optional(),
-});
 
 // ----- Import Modal -----
 function normaliseRows(raw: any[], isEnterprise: boolean): { rows: any[]; autoNameCount: number; autoSkuCount: number } {
@@ -236,49 +221,37 @@ export default function Inventory() {
   const updateProduct = useUpdateProduct();
   const deleteProduct = useDeleteProduct();
 
-  const form = useForm<z.infer<typeof schema>>({
-    resolver: zodResolver(schema),
-    defaultValues: { name: "", sku: "", description: "", price: 0, costPrice: 0, stock: 0, reorderLevel: 5, unit: "piece" },
-  });
-
-  const onSubmit = (data: z.infer<typeof schema>) => {
+  const handleCreate = (data: ProductFormValues, addAnother: boolean) => {
     const payload = {
       ...data,
       categoryId: data.categoryId && data.categoryId !== "none" ? Number(data.categoryId) : undefined,
       unit: data.unit || "piece",
     };
-    if (editingProduct) {
-      updateProduct.mutate({ id: editingProduct.id, data: payload }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-          setEditingProduct(null);
-          form.reset();
-        }
-      });
-    } else {
-      createProduct.mutate({ data: payload }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-          setIsCreateOpen(false);
-          form.reset();
-        }
-      });
-    }
+    createProduct.mutate({ data: payload }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+        if (!addAnother) setIsCreateOpen(false);
+      }
+    });
+  };
+
+  const handleUpdate = (data: ProductFormValues, _addAnother: boolean) => {
+    if (!editingProduct) return;
+    const payload = {
+      ...data,
+      categoryId: data.categoryId && data.categoryId !== "none" ? Number(data.categoryId) : undefined,
+      unit: data.unit || "piece",
+    };
+    updateProduct.mutate({ id: editingProduct.id, data: payload }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+        setEditingProduct(null);
+      }
+    });
   };
 
   const handleEdit = (product: any) => {
     setEditingProduct(product);
-    form.reset({
-      name: product.name,
-      sku: product.sku,
-      description: product.description || "",
-      categoryId: product.categoryId ? String(product.categoryId) : "none",
-      price: product.price,
-      costPrice: product.costPrice,
-      stock: product.stock,
-      reorderLevel: product.reorderLevel,
-      unit: product.unit,
-    });
   };
 
   const handleDelete = (id: number) => {
@@ -311,53 +284,17 @@ export default function Inventory() {
     XLSX.writeFile(wb, `${storeName}_products_${format(new Date(), "yyyy-MM-dd")}.xlsx`);
   };
 
-  const ProductForm = ({ isEdit }: { isEdit: boolean }) => (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="name" render={({ field }) => (
-            <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="sku" render={({ field }) => (
-            <FormItem><FormLabel>SKU</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="price" render={({ field }) => (
-            <FormItem><FormLabel>Selling Price</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="costPrice" render={({ field }) => (
-            <FormItem><FormLabel>Cost Price</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="stock" render={({ field }) => (
-            <FormItem><FormLabel>Stock</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="reorderLevel" render={({ field }) => (
-            <FormItem><FormLabel>Reorder Level</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="unit" render={({ field }) => (
-            <FormItem><FormLabel>Unit</FormLabel><FormControl><Input {...field} placeholder="piece, kg, box..." /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="categoryId" render={({ field }) => (
-            <FormItem><FormLabel>Category</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
-                <FormControl><SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger></FormControl>
-                <SelectContent>
-                  <SelectItem value="none">No category</SelectItem>
-                  {categories?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )} />
-        </div>
-        <FormField control={form.control} name="description" render={({ field }) => (
-          <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <Button type="submit" className="w-full" disabled={isEdit ? updateProduct.isPending : createProduct.isPending}>
-          {isEdit ? "Update Product" : "Add Product"}
-        </Button>
-      </form>
-    </Form>
-  );
+  const editDefaults: ProductFormValues | undefined = editingProduct ? {
+    name: editingProduct.name,
+    sku: editingProduct.sku,
+    description: editingProduct.description || "",
+    categoryId: editingProduct.categoryId ? String(editingProduct.categoryId) : "none",
+    price: Number(editingProduct.price),
+    costPrice: Number(editingProduct.costPrice),
+    stock: editingProduct.stock,
+    reorderLevel: editingProduct.reorderLevel,
+    unit: editingProduct.unit || "piece",
+  } : undefined;
 
   const planLimit = store?.plan === "enterprise" ? null : store?.plan === "pro" ? 2000 : store?.plan === "basic" ? 1500 : null;
   const productCount = products?.length ?? 0;
@@ -379,26 +316,48 @@ export default function Inventory() {
           <Button variant="outline" onClick={() => setIsImportOpen(true)} className="gap-2">
             <FileSpreadsheet className="w-4 h-4" /> Import CSV/Excel
           </Button>
-          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={() => { setEditingProduct(null); form.reset({ name: "", sku: "", description: "", price: 0, costPrice: 0, stock: 0, reorderLevel: 5, unit: "piece" }); }}>
-                <Plus className="w-4 h-4 mr-2" /> Add Product
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader><DialogTitle>Add Product</DialogTitle></DialogHeader>
-              <ProductForm isEdit={false} />
-            </DialogContent>
-          </Dialog>
+          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+            <Plus className="w-4 h-4" /> Add Product
+          </Button>
         </div>
       </div>
 
-      <Dialog open={!!editingProduct} onOpenChange={(o) => !o && setEditingProduct(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>Edit Product</DialogTitle></DialogHeader>
-          <ProductForm isEdit={true} />
-        </DialogContent>
-      </Dialog>
+      {/* Add Product — full side panel */}
+      <Sheet open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-2xl p-0 flex flex-col">
+          <SheetHeader className="px-6 pt-5 pb-0 flex-shrink-0">
+            <SheetTitle className="text-xl">Add New Product</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 flex flex-col min-h-0">
+            <ProductForm
+              categories={categories}
+              onSubmit={handleCreate}
+              onCancel={() => setIsCreateOpen(false)}
+              isPending={createProduct.isPending}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Edit Product — full side panel */}
+      <Sheet open={!!editingProduct} onOpenChange={(o) => !o && setEditingProduct(null)}>
+        <SheetContent side="right" className="w-full sm:max-w-2xl p-0 flex flex-col">
+          <SheetHeader className="px-6 pt-5 pb-0 flex-shrink-0">
+            <SheetTitle className="text-xl">Edit Product</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 flex flex-col min-h-0">
+            <ProductForm
+              key={editingProduct?.id}
+              defaultValues={editDefaults}
+              categories={categories}
+              onSubmit={handleUpdate}
+              onCancel={() => setEditingProduct(null)}
+              isPending={updateProduct.isPending}
+              isEdit
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
         <DialogContent className="max-w-2xl">
