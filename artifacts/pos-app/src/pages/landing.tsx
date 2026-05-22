@@ -307,11 +307,6 @@ export default function Landing() {
         <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/3" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-20 text-center">
-          <Badge variant="secondary" className="mb-6 gap-1.5 px-3 py-1 text-sm">
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
-            Built for Nigerian retailers · All prices in ₦
-          </Badge>
-
           <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-tight mb-6">
             Simplify Your<br />
             <span className="text-primary">Retail Business</span>
