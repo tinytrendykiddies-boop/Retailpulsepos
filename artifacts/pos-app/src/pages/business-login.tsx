@@ -123,13 +123,18 @@ export default function BusinessLogin() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium">Password</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium">Password</label>
+                  <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary transition-colors">
+                    Forgot password?
+                  </Link>
+                </div>
                 <Input
                   type="password"
                   placeholder="••••••••"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  required className="mt-1"
+                  required
                   autoComplete="current-password"
                 />
               </div>

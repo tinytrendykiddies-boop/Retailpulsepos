@@ -87,8 +87,13 @@ export default function Login() {
                   <Input type="email" placeholder="you@yourstore.com" value={email} onChange={e => setEmail(e.target.value)} required className="mt-1" />
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Password</label>
-                  <Input type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required className="mt-1" />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-sm font-medium">Password</label>
+                    <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary transition-colors">
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <Input type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
                 </div>
                 {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>}
                 <Button type="submit" className="w-full gap-2" disabled={loading}>
