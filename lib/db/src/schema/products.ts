@@ -13,6 +13,7 @@ export const productsTable = pgTable("products", {
   stock: integer("stock").notNull().default(0),
   reorderLevel: integer("reorder_level").notNull().default(5),
   unit: text("unit").notNull().default("piece"),
+  brand: text("brand"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

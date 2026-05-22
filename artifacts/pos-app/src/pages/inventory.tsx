@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useListProducts, useListCategories, useCreateProduct, useUpdateProduct, useDeleteProduct, getListProductsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth";
@@ -215,6 +215,10 @@ export default function Inventory() {
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
+  useEffect(() => {
+    if (window.location.search.includes("add=1")) setIsCreateOpen(true);
+  }, []);
+
   const { data: products, isLoading } = useListProducts({ search: search || undefined, lowStock: lowStock || undefined });
   const { data: categories } = useListCategories();
   const createProduct = useCreateProduct();
@@ -267,6 +271,7 @@ export default function Inventory() {
     const rows = products.map(p => ({
       Name: p.name,
       SKU: p.sku,
+      Brand: (p as any).brand ?? "",
       Category: p.categoryName ?? "",
       "Selling Price (₦)": p.price,
       "Cost Price (₦)": p.costPrice,
@@ -284,11 +289,14 @@ export default function Inventory() {
     XLSX.writeFile(wb, `${storeName}_products_${format(new Date(), "yyyy-MM-dd")}.xlsx`);
   };
 
+  const allBrands = Array.from(new Set((products || []).map(p => (p as any).brand).filter(Boolean))) as string[];
+
   const editDefaults: ProductFormValues | undefined = editingProduct ? {
     name: editingProduct.name,
     sku: editingProduct.sku,
     description: editingProduct.description || "",
     categoryId: editingProduct.categoryId ? String(editingProduct.categoryId) : "none",
+    brand: (editingProduct as any).brand || "",
     price: Number(editingProduct.price),
     costPrice: Number(editingProduct.costPrice),
     stock: editingProduct.stock,
@@ -331,6 +339,7 @@ export default function Inventory() {
           <div className="flex-1 flex flex-col min-h-0">
             <ProductForm
               categories={categories}
+              brands={allBrands}
               onSubmit={handleCreate}
               onCancel={() => setIsCreateOpen(false)}
               isPending={createProduct.isPending}
@@ -350,6 +359,7 @@ export default function Inventory() {
               key={editingProduct?.id}
               defaultValues={editDefaults}
               categories={categories}
+              brands={allBrands}
               onSubmit={handleUpdate}
               onCancel={() => setEditingProduct(null)}
               isPending={updateProduct.isPending}

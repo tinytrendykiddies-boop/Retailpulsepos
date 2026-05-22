@@ -16,6 +16,7 @@ export const productSchema = z.object({
   sku: z.string().min(1, "SKU / Barcode is required"),
   description: z.string().optional(),
   categoryId: z.string().optional(),
+  brand: z.string().optional(),
   price: z.coerce.number().min(0, "Selling price is required"),
   costPrice: z.coerce.number().min(0),
   stock: z.coerce.number().int().min(0),
@@ -30,6 +31,7 @@ export const PRODUCT_FORM_DEFAULTS: ProductFormValues = {
   sku: "",
   description: "",
   categoryId: "",
+  brand: "",
   price: 0,
   costPrice: 0,
   stock: 0,
@@ -71,13 +73,14 @@ function generateSKU() {
 interface ProductFormProps {
   defaultValues?: ProductFormValues;
   categories?: { id: number; name: string }[];
+  brands?: string[];
   onSubmit: (data: ProductFormValues, addAnother: boolean) => void;
   onCancel: () => void;
   isPending: boolean;
   isEdit?: boolean;
 }
 
-export function ProductForm({ defaultValues, categories, onSubmit, onCancel, isPending, isEdit = false }: ProductFormProps) {
+export function ProductForm({ defaultValues, categories, brands = [], onSubmit, onCancel, isPending, isEdit = false }: ProductFormProps) {
   const [productType, setProductType] = useState("single");
   const [addAnother, setAddAnother] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -245,6 +248,28 @@ export function ProductForm({ defaultValues, categories, onSubmit, onCancel, isP
                       </SelectContent>
                     </Select>
                     <FieldHint>Which aisle or group does this product belong to? (e.g., Drinks, Electronics)</FieldHint>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
+                <FormField control={form.control} name="brand" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Brand <span className="text-muted-foreground font-normal">(Optional)</span></FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Input
+                          {...field}
+                          list="brand-suggestions"
+                          placeholder="e.g., Nike, Samsung, Dangote"
+                        />
+                        {brands.length > 0 && (
+                          <datalist id="brand-suggestions">
+                            {brands.map(b => <option key={b} value={b} />)}
+                          </datalist>
+                        )}
+                      </div>
+                    </FormControl>
+                    <FieldHint>The manufacturer or brand name. Helps with filtering and stock reports.</FieldHint>
                     <FormMessage />
                   </FormItem>
                 )} />

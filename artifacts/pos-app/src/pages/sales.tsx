@@ -8,8 +8,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Receipt, Printer } from "lucide-react";
+import { Loader2, PlusCircle, Receipt, Download, Printer } from "lucide-react";
 import { format } from "date-fns";
+import * as XLSX from "xlsx";
 
 function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => void }) {
   const { data: sale, isLoading } = useGetSale(saleId, { query: { enabled: !!saleId, queryKey: ["sale", saleId] } });
@@ -144,6 +145,22 @@ export default function Sales() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
+  const exportCSV = (salesData: any[]) => {
+    const rows = [...salesData].reverse().map(s => ({
+      "Receipt #": s.receiptNumber,
+      "Date": format(new Date(s.createdAt), "MMM d, yyyy h:mm a"),
+      "Cashier": s.staffName || "",
+      "Payment Method": s.paymentMethod,
+      "Status": s.status,
+      "Total (₦)": Number(s.totalAmount).toFixed(2),
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sales");
+    const date = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `sales_${date}.csv`, { bookType: "csv" });
+  };
+
   const { data: sales, isLoading } = useListSales({
     startDate: startDate || undefined,
     endDate: endDate || undefined,
@@ -163,9 +180,16 @@ export default function Sales() {
           <h1 className="text-3xl font-bold tracking-tight">Sales</h1>
           <p className="text-muted-foreground mt-1">View your transaction history.</p>
         </div>
-        <Link href="/sales/new">
-          <Button><PlusCircle className="w-4 h-4 mr-2" /> New Sale</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          {sales && sales.length > 0 && (
+            <Button variant="outline" onClick={() => exportCSV(sales)}>
+              <Download className="w-4 h-4 mr-2" /> Export CSV
+            </Button>
+          )}
+          <Link href="/sales/new">
+            <Button><PlusCircle className="w-4 h-4 mr-2" /> New Sale</Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center gap-4">

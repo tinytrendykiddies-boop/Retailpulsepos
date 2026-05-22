@@ -25,6 +25,7 @@ function formatProduct(r: typeof productsTable.$inferSelect, categoryName?: stri
     stock: r.stock,
     reorderLevel: r.reorderLevel,
     unit: r.unit,
+    brand: r.brand ?? null,
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -117,6 +118,7 @@ router.post("/import", async (req, res) => {
         stock: Number(p.stock || p.quantity || 0),
         reorderLevel: Number(p.reorderLevel || p.reorder_level || 5),
         unit: p.unit || "piece",
+        brand: p.brand || undefined,
         description: p.description || undefined,
       });
       if (!parsed.success) {

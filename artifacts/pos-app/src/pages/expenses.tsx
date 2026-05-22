@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2 } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Download } from "lucide-react";
+import * as XLSX from "xlsx";
 import { format } from "date-fns";
 
 const EXPENSE_CATEGORIES = ["Rent", "Utilities", "Salaries", "Marketing", "Transport", "Maintenance", "Equipment", "Supplies", "Other"];
@@ -81,6 +82,22 @@ export default function Expenses() {
 
   const totalExpenses = expenses?.reduce((s, e) => s + Number(e.amount), 0) ?? 0;
 
+  const exportCSV = () => {
+    if (!expenses?.length) return;
+    const rows = [...expenses].reverse().map(e => ({
+      "Title": e.title,
+      "Category": e.category,
+      "Description": e.description || "",
+      "Date": format(new Date(e.date), "MMM d, yyyy"),
+      "Amount (₦)": Number(e.amount).toFixed(2),
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Expenses");
+    const date = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `expenses_${date}.csv`, { bookType: "csv" });
+  };
+
   const ExpenseForm = () => (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -119,14 +136,21 @@ export default function Expenses() {
           <h1 className="text-3xl font-bold tracking-tight">Expenses</h1>
           <p className="text-muted-foreground mt-1">Track and categorize your business expenses.</p>
         </div>
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => { setEditingId(null); form.reset({ title: "", amount: 0, category: "", description: "", date: new Date().toISOString().split("T")[0] }); }}>
-              <Plus className="w-4 h-4 mr-2" /> Add Expense
+        <div className="flex items-center gap-2">
+          {expenses && expenses.length > 0 && (
+            <Button variant="outline" onClick={exportCSV}>
+              <Download className="w-4 h-4 mr-2" /> Export CSV
             </Button>
-          </DialogTrigger>
-          <DialogContent><DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader><ExpenseForm /></DialogContent>
-        </Dialog>
+          )}
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => { setEditingId(null); form.reset({ title: "", amount: 0, category: "", description: "", date: new Date().toISOString().split("T")[0] }); }}>
+                <Plus className="w-4 h-4 mr-2" /> Add Expense
+              </Button>
+            </DialogTrigger>
+            <DialogContent><DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader><ExpenseForm /></DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Dialog open={editingId !== null} onOpenChange={(o) => !o && setEditingId(null)}>

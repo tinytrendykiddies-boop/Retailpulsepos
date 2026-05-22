@@ -101,6 +101,7 @@ export const ListProductsResponseItem = zod.object({
   "stock": zod.number(),
   "reorderLevel": zod.number(),
   "unit": zod.string().optional(),
+  "brand": zod.string().nullish(),
   "createdAt": zod.string()
 })
 export const ListProductsResponse = zod.array(ListProductsResponseItem)
@@ -118,7 +119,8 @@ export const CreateProductBody = zod.object({
   "costPrice": zod.number(),
   "stock": zod.number(),
   "reorderLevel": zod.number().optional(),
-  "unit": zod.string().optional()
+  "unit": zod.string().optional(),
+  "brand": zod.string().optional()
 })
 
 
@@ -141,6 +143,7 @@ export const GetProductResponse = zod.object({
   "stock": zod.number(),
   "reorderLevel": zod.number(),
   "unit": zod.string().optional(),
+  "brand": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
@@ -161,7 +164,8 @@ export const UpdateProductBody = zod.object({
   "costPrice": zod.number().optional(),
   "stock": zod.number().optional(),
   "reorderLevel": zod.number().optional(),
-  "unit": zod.string().optional()
+  "unit": zod.string().optional(),
+  "brand": zod.string().optional()
 })
 
 export const UpdateProductResponse = zod.object({
@@ -176,6 +180,7 @@ export const UpdateProductResponse = zod.object({
   "stock": zod.number(),
   "reorderLevel": zod.number(),
   "unit": zod.string().optional(),
+  "brand": zod.string().nullish(),
   "createdAt": zod.string()
 })
 

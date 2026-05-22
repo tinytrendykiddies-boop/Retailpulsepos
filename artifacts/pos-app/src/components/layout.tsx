@@ -44,6 +44,7 @@ import {
   Star,
   Landmark,
   Plus,
+  Tag,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -176,7 +177,10 @@ const ALL_SECTIONS: NavSection[] = [
     icon: Package,
     items: [
       { name: "Products", href: "/inventory", icon: Package },
+      { name: "Add Product", href: "/inventory?add=1", icon: Plus },
       { name: "Categories", href: "/categories", icon: Tags },
+      { name: "Add Category", href: "/categories?add=1", icon: Plus },
+      { name: "Brands", href: "/brands", icon: Tag },
       { name: "Purchases", href: "/purchases", icon: Truck },
       { name: "Returns", href: "/returns", icon: Undo },
     ],

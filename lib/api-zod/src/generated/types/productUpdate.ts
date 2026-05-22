@@ -16,4 +16,5 @@ export interface ProductUpdate {
   stock?: number;
   reorderLevel?: number;
   unit?: string;
+  brand?: string;
 }

@@ -16,4 +16,5 @@ export interface ProductInput {
   stock: number;
   reorderLevel?: number;
   unit?: string;
+  brand?: string;
 }

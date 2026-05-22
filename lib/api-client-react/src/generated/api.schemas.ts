@@ -42,6 +42,8 @@ export interface Product {
   stock: number;
   reorderLevel: number;
   unit?: string;
+  /** @nullable */
+  brand?: string | null;
   createdAt: string;
 }
 
@@ -55,6 +57,7 @@ export interface ProductInput {
   stock: number;
   reorderLevel?: number;
   unit?: string;
+  brand?: string;
 }
 
 export interface ProductUpdate {
@@ -67,6 +70,7 @@ export interface ProductUpdate {
   stock?: number;
   reorderLevel?: number;
   unit?: string;
+  brand?: string;
 }
 
 export interface Supplier {

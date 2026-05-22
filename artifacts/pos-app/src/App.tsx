@@ -22,6 +22,7 @@ import PeopleSupplierReports from "@/pages/people-supplier-reports";
 import PeopleCustomerReports from "@/pages/people-customer-reports";
 import PeopleLoyalty from "@/pages/people-loyalty";
 import Categories from "@/pages/categories";
+import Brands from "@/pages/brands";
 import Sales from "@/pages/sales";
 import NewSale from "@/pages/new-sale";
 import Purchases from "@/pages/purchases";
@@ -123,6 +124,7 @@ function AppRoutes() {
         {/* Inventory */}
         <Route path="/inventory" component={Inventory} />
         <Route path="/categories" component={Categories} />
+        <Route path="/brands" component={Brands} />
         <Route path="/purchases" component={Purchases} />
         <Route path="/returns" component={Returns} />
 

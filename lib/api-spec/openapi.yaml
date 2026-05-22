@@ -876,6 +876,8 @@ components:
           type: integer
         unit:
           type: string
+        brand:
+          type: ["string", "null"]
         createdAt:
           type: string
 
@@ -901,6 +903,8 @@ components:
           type: integer
         unit:
           type: string
+        brand:
+          type: string
 
     ProductUpdate:
       type: object
@@ -922,6 +926,8 @@ components:
         reorderLevel:
           type: integer
         unit:
+          type: string
+        brand:
           type: string
 
     # ── SUPPLIER ─────────────────────────────────────────────────────────────────
