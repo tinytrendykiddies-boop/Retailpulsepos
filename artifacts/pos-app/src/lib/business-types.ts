@@ -15,6 +15,7 @@ export interface BusinessTypeConfig {
   modules: {
     inventory: boolean;
     purchases: boolean;
+    suppliers: boolean;
     customers: boolean;
     loyalty: boolean;
     accounting: boolean;
@@ -40,7 +41,11 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     borderClass: "border-emerald-200",
     lightBgClass: "bg-emerald-50",
     badgeClass: "bg-emerald-100 text-emerald-700 border-emerald-200",
-    modules: { inventory: true, purchases: true, customers: true, loyalty: true, accounting: true, returns: true, attendance: true, checklists: true },
+    modules: {
+      inventory: true, purchases: true, suppliers: true,
+      customers: true, loyalty: true, accounting: true,
+      returns: true, attendance: true, checklists: true,
+    },
     quickActions: [
       { label: "New Sale", href: "/sales/new" },
       { label: "Add Product", href: "/inventory?add=1" },
@@ -62,7 +67,11 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     borderClass: "border-purple-200",
     lightBgClass: "bg-purple-50",
     badgeClass: "bg-purple-100 text-purple-700 border-purple-200",
-    modules: { inventory: true, purchases: true, customers: true, loyalty: true, accounting: true, returns: true, attendance: true, checklists: false },
+    modules: {
+      inventory: true, purchases: true, suppliers: true,
+      customers: true, loyalty: true, accounting: true,
+      returns: true, attendance: true, checklists: false,
+    },
     quickActions: [
       { label: "New Sale", href: "/sales/new" },
       { label: "Add Style", href: "/inventory?add=1" },
@@ -84,7 +93,11 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     borderClass: "border-orange-200",
     lightBgClass: "bg-orange-50",
     badgeClass: "bg-orange-100 text-orange-700 border-orange-200",
-    modules: { inventory: true, purchases: true, customers: false, loyalty: false, accounting: true, returns: true, attendance: true, checklists: false },
+    modules: {
+      inventory: true, purchases: true, suppliers: true,
+      customers: false, loyalty: false, accounting: true,
+      returns: true, attendance: true, checklists: false,
+    },
     quickActions: [
       { label: "New Sale", href: "/sales/new" },
       { label: "Inventory", href: "/inventory" },
@@ -106,7 +119,11 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     borderClass: "border-red-200",
     lightBgClass: "bg-red-50",
     badgeClass: "bg-red-100 text-red-700 border-red-200",
-    modules: { inventory: true, purchases: true, customers: true, loyalty: false, accounting: true, returns: false, attendance: true, checklists: true },
+    modules: {
+      inventory: true, purchases: true, suppliers: true,
+      customers: true, loyalty: false, accounting: true,
+      returns: false, attendance: true, checklists: true,
+    },
     quickActions: [
       { label: "New Order", href: "/sales/new" },
       { label: "Daily Sales", href: "/sales" },
@@ -128,7 +145,11 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     borderClass: "border-pink-200",
     lightBgClass: "bg-pink-50",
     badgeClass: "bg-pink-100 text-pink-700 border-pink-200",
-    modules: { inventory: false, purchases: false, customers: true, loyalty: true, accounting: true, returns: false, attendance: true, checklists: true },
+    modules: {
+      inventory: false, purchases: false, suppliers: false,
+      customers: true, loyalty: true, accounting: true,
+      returns: false, attendance: true, checklists: true,
+    },
     quickActions: [
       { label: "New Booking", href: "/sales/new" },
       { label: "Clients", href: "/customers" },

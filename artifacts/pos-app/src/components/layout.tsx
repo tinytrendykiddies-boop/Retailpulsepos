@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/auth";
+import { BUSINESS_TYPES, type BusinessType } from "@/lib/business-types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -81,7 +82,50 @@ type NavSection = FlatSection | CollapsibleSection;
 
 // ─── Nav definition ───────────────────────────────────────────────────────────
 
-const SECTIONS: NavSection[] = [
+function filterSectionsForBusiness(sections: NavSection[], businessType: string | null | undefined): NavSection[] {
+  if (!businessType || !(businessType in BUSINESS_TYPES)) return sections;
+  const m = BUSINESS_TYPES[businessType as BusinessType].modules;
+
+  return sections.flatMap((section): NavSection[] => {
+    if (section.id === "inventory") {
+      if (!m.inventory) return [];
+      if (section.kind === "collapsible" && section.items) {
+        return [{ ...section, items: section.items.filter(item => {
+          if (item.href === "/purchases" && !m.purchases) return false;
+          if (item.href === "/returns" && !m.returns) return false;
+          return true;
+        })}];
+      }
+    }
+
+    if (section.id === "people" && section.kind === "collapsible" && section.groups) {
+      const filteredGroups = section.groups.flatMap((group): NavGroup[] => {
+        if (group.label === "Suppliers" && !m.suppliers) return [];
+        if (group.label === "Customers") {
+          if (!m.customers) return [];
+          return [{ ...group, items: group.items.filter(item => {
+            if (item.href.includes("loyalty") && !m.loyalty) return false;
+            return true;
+          })}];
+        }
+        if (group.label === "Staff") {
+          return [{ ...group, items: group.items.filter(item => {
+            if (item.href === "/attendance" && !m.attendance) return false;
+            return true;
+          })}];
+        }
+        return [group];
+      });
+      return [{ ...section, groups: filteredGroups }];
+    }
+
+    if (section.id === "accounting" && !m.accounting) return [];
+
+    return [section];
+  });
+}
+
+const ALL_SECTIONS: NavSection[] = [
   {
     kind: "flat",
     id: "dashboard",
@@ -300,11 +344,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { user, store, logout, trialDaysLeft, hasActiveSubscription } = useAuth();
   const isEnterprise = store?.plan === "enterprise";
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
+  const businessType = user?.businessType as BusinessType | undefined;
+  const btConfig = businessType ? BUSINESS_TYPES[businessType] : undefined;
+
+  const SECTIONS = useMemo(
+    () => filterSectionsForBusiness(ALL_SECTIONS, businessType),
+    [businessType]
+  );
 
   // Sections that start open: those whose child is currently active
   const [openSections, setOpenSections] = useState<Set<string>>(() => {
     const initial = new Set<string>();
-    for (const s of SECTIONS) {
+    for (const s of ALL_SECTIONS) {
       if (s.kind === "collapsible" && isSectionActive(s, location)) {
         initial.add(s.id);
       }
@@ -323,7 +374,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
-  }, [location]);
+  }, [location, SECTIONS]);
 
   const toggle = (id: string) => {
     setOpenSections(prev => {
@@ -391,7 +442,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <span className="text-[10px] font-semibold text-sidebar-foreground/40 uppercase tracking-widest">Enterprise</span>
               {!isEnterprise && <Lock className="w-3 h-3 text-sidebar-foreground/40" />}
             </div>
-            <FlatLink href="/checklists" label="Checklists" icon={ClipboardList} />
+            {(!businessType || BUSINESS_TYPES[businessType]?.modules.checklists) && (
+              <FlatLink href="/checklists" label="Checklists" icon={ClipboardList} />
+            )}
             <FlatLink href="/addons" label="Add-ons" icon={Sparkles} />
           </div>
 
@@ -429,6 +482,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Badge variant="secondary" className="ml-1 text-xs">Trial</Badge>
                 )}
               </DropdownMenuLabel>
+              {btConfig && (
+                <>
+                  <DropdownMenuLabel className="font-normal text-xs">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-muted text-muted-foreground border text-[11px]">
+                      <span>{btConfig.emoji}</span>
+                      <span>{btConfig.shortLabel}</span>
+                    </span>
+                  </DropdownMenuLabel>
+                </>
+              )}
               <DropdownMenuSeparator />
               <Link href="/subscribe">
                 <DropdownMenuItem>

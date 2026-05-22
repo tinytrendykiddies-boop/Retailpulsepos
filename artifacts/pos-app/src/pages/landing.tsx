@@ -695,7 +695,7 @@ export default function Landing() {
                     <li key={link.label}>
                       {"action" in link ? (
                         <button
-                          onClick={() => scrollTo(link.action)}
+                          onClick={() => scrollTo(link.action!)}
                           className="text-sm text-muted-foreground hover:text-foreground transition-colors"
                         >
                           {link.label}
