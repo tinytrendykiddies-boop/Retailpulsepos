@@ -46,6 +46,7 @@ import FoodDashboard from "@/pages/dashboards/food";
 import ReadyToWearDashboard from "@/pages/dashboards/ready-to-wear";
 import SalonDashboard from "@/pages/dashboards/salon";
 import { OnboardingChecklist } from "@/components/onboarding-checklist";
+import { WelcomeModal } from "@/components/welcome-modal";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -73,6 +74,7 @@ function SmartDashboard() {
   }
   return (
     <>
+      <WelcomeModal />
       <OnboardingChecklist />
       {content}
     </>
