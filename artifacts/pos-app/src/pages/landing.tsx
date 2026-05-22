@@ -38,7 +38,7 @@ const LOGO = `${import.meta.env.BASE_URL}logo.png`;
 const PLANS = [
   {
     name: "Basic",
-    price: "₦9,900",
+    price: "₦7,500",
     period: "/month",
     description: "Perfect for small retailers just getting started.",
     features: [
@@ -56,7 +56,7 @@ const PLANS = [
   },
   {
     name: "Pro",
-    price: "₦24,900",
+    price: "₦12,000",
     period: "/month",
     description: "Advanced analytics and reporting for growing stores.",
     features: [
@@ -75,7 +75,7 @@ const PLANS = [
   },
   {
     name: "Enterprise",
-    price: "₦49,900",
+    price: "₦28,000",
     period: "/month",
     description: "Full suite with premium features for large operations.",
     features: [
@@ -646,7 +646,7 @@ export default function Landing() {
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mb-5">
                 The all-in-one POS, inventory, and accounting platform for Nigerian retailers.
-                Manage your store smarter — from ₦9,900/month.
+                Manage your store smarter — from ₦7,500/month.
               </p>
 
               {/* Contact info */}

@@ -43,7 +43,7 @@ A full-stack POS & Inventory Management SaaS for Nigerian retailers — sales, i
 - **Subscription**: 7-day free trial on signup. After trial, store must subscribe via Paystack to access protected routes (402 if not subscribed).
 - **Super admin**: Users with `storeId === 1` (first registered) or `role === "superadmin"` can access `/api/admin/*` routes.
 - **Currency**: All prices stored as Drizzle `numeric` (string in JS). Displayed in Naira (₦) using `formatCurrency()`.
-- **Subscription plans**: Basic ₦9,900/mo, Pro ₦24,900/mo, Enterprise ₦49,900/mo. Paystack processes payments; webhook handles recurring events.
+- **Subscription plans**: Basic ₦7,500/mo, Pro ₦12,000/mo, Enterprise ₦28,000/mo. Paystack processes payments; webhook handles recurring events.
 
 ## Product
 
