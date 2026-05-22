@@ -9,6 +9,7 @@ export interface AuthUser {
   role: string;
   email: string;
   name: string;
+  businessType?: string;
 }
 
 declare global {
@@ -41,7 +42,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   const payload = verifyToken(token);
   if (!payload) return res.status(401).json({ error: "Invalid or expired token" });
 
-  // Attach user info
   req.user = payload;
   return next();
 }

@@ -35,9 +35,15 @@ import Attendance from "@/pages/attendance";
 import Checklists from "@/pages/checklists";
 import Addons from "@/pages/addons";
 import Login from "@/pages/login";
+import BusinessLogin from "@/pages/business-login";
 import Signup from "@/pages/signup";
 import Subscribe from "@/pages/subscribe";
 import Landing from "@/pages/landing";
+import SupermarketDashboard from "@/pages/dashboards/supermarket";
+import FashionDashboard from "@/pages/dashboards/fashion";
+import FoodDashboard from "@/pages/dashboards/food";
+import ReadyToWearDashboard from "@/pages/dashboards/ready-to-wear";
+import SalonDashboard from "@/pages/dashboards/salon";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -52,6 +58,18 @@ function LoadingScreen() {
   );
 }
 
+function SmartDashboard() {
+  const { user } = useAuth();
+  switch (user?.businessType) {
+    case "supermarket": return <SupermarketDashboard />;
+    case "fashion":     return <FashionDashboard />;
+    case "food":        return <FoodDashboard />;
+    case "ready_to_wear": return <ReadyToWearDashboard />;
+    case "salon":       return <SalonDashboard />;
+    default:            return <Dashboard />;
+  }
+}
+
 function AppRoutes() {
   const { isAuthenticated, isLoading, hasActiveSubscription } = useAuth();
 
@@ -62,6 +80,7 @@ function AppRoutes() {
       <Switch>
         <Route path="/" component={Landing} />
         <Route path="/login" component={Login} />
+        <Route path="/login/:type" component={BusinessLogin} />
         <Route path="/signup" component={Signup} />
         <Route component={() => <Redirect to="/" />} />
       </Switch>
@@ -80,8 +99,8 @@ function AppRoutes() {
   return (
     <Layout>
       <Switch>
-        {/* Core */}
-        <Route path="/" component={Dashboard} />
+        {/* Core — SmartDashboard routes based on businessType */}
+        <Route path="/" component={SmartDashboard} />
         <Route path="/reports" component={Reports} />
 
         {/* Inventory */}

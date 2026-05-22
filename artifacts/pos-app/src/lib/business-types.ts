@@ -1,0 +1,145 @@
+export type BusinessType = "supermarket" | "fashion" | "ready_to_wear" | "food" | "salon";
+
+export interface BusinessTypeConfig {
+  label: string;
+  shortLabel: string;
+  emoji: string;
+  tagline: string;
+  description: string;
+  accentClass: string;
+  bgClass: string;
+  textClass: string;
+  borderClass: string;
+  lightBgClass: string;
+  badgeClass: string;
+  modules: {
+    inventory: boolean;
+    purchases: boolean;
+    customers: boolean;
+    loyalty: boolean;
+    accounting: boolean;
+    returns: boolean;
+    attendance: boolean;
+    checklists: boolean;
+  };
+  quickActions: Array<{ label: string; href: string }>;
+  demoEmail: string;
+  demoPassword: string;
+}
+
+export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
+  supermarket: {
+    label: "Supermarket / Grocery",
+    shortLabel: "Supermarket",
+    emoji: "🛒",
+    tagline: "Bulk inventory, multi-branch POS & supplier management",
+    description: "Manage high-volume stock, multiple POS terminals, and supplier relationships with ease.",
+    accentClass: "emerald",
+    bgClass: "bg-emerald-500",
+    textClass: "text-emerald-600",
+    borderClass: "border-emerald-200",
+    lightBgClass: "bg-emerald-50",
+    badgeClass: "bg-emerald-100 text-emerald-700 border-emerald-200",
+    modules: { inventory: true, purchases: true, customers: true, loyalty: true, accounting: true, returns: true, attendance: true, checklists: true },
+    quickActions: [
+      { label: "New Sale", href: "/sales/new" },
+      { label: "Add Product", href: "/inventory?add=1" },
+      { label: "Purchase Order", href: "/purchases?add=1" },
+      { label: "P&L Report", href: "/accounting/profit-loss" },
+    ],
+    demoEmail: "demo@supermarket.retailpulse.ng",
+    demoPassword: "Demo1234!",
+  },
+  fashion: {
+    label: "Fashion & Clothing",
+    shortLabel: "Fashion",
+    emoji: "👗",
+    tagline: "Product catalog, customer orders & lookbook management",
+    description: "Manage your clothing line, track orders, handle returns, and build your customer base.",
+    accentClass: "purple",
+    bgClass: "bg-purple-500",
+    textClass: "text-purple-600",
+    borderClass: "border-purple-200",
+    lightBgClass: "bg-purple-50",
+    badgeClass: "bg-purple-100 text-purple-700 border-purple-200",
+    modules: { inventory: true, purchases: true, customers: true, loyalty: true, accounting: true, returns: true, attendance: true, checklists: false },
+    quickActions: [
+      { label: "New Sale", href: "/sales/new" },
+      { label: "Add Style", href: "/inventory?add=1" },
+      { label: "Customers", href: "/customers" },
+      { label: "Returns", href: "/returns" },
+    ],
+    demoEmail: "demo@fashion.retailpulse.ng",
+    demoPassword: "Demo1234!",
+  },
+  ready_to_wear: {
+    label: "Ready-to-Wear",
+    shortLabel: "RTW",
+    emoji: "👔",
+    tagline: "Inventory tracking, sales processing & returns management",
+    description: "Track garment stock levels, process walk-in sales, and manage returns effortlessly.",
+    accentClass: "orange",
+    bgClass: "bg-orange-500",
+    textClass: "text-orange-600",
+    borderClass: "border-orange-200",
+    lightBgClass: "bg-orange-50",
+    badgeClass: "bg-orange-100 text-orange-700 border-orange-200",
+    modules: { inventory: true, purchases: true, customers: false, loyalty: false, accounting: true, returns: true, attendance: true, checklists: false },
+    quickActions: [
+      { label: "New Sale", href: "/sales/new" },
+      { label: "Inventory", href: "/inventory" },
+      { label: "Returns", href: "/returns" },
+      { label: "Expenses", href: "/expenses" },
+    ],
+    demoEmail: "demo@readytowear.retailpulse.ng",
+    demoPassword: "Demo1234!",
+  },
+  food: {
+    label: "Food & Restaurant",
+    shortLabel: "Food",
+    emoji: "🍽️",
+    tagline: "Daily orders, menu management & delivery tracking",
+    description: "Track food orders, manage your menu, monitor daily revenue, and coordinate your kitchen staff.",
+    accentClass: "red",
+    bgClass: "bg-red-500",
+    textClass: "text-red-600",
+    borderClass: "border-red-200",
+    lightBgClass: "bg-red-50",
+    badgeClass: "bg-red-100 text-red-700 border-red-200",
+    modules: { inventory: true, purchases: true, customers: true, loyalty: false, accounting: true, returns: false, attendance: true, checklists: true },
+    quickActions: [
+      { label: "New Order", href: "/sales/new" },
+      { label: "Daily Sales", href: "/sales" },
+      { label: "Expenses", href: "/expenses" },
+      { label: "Staff Rota", href: "/attendance" },
+    ],
+    demoEmail: "demo@food.retailpulse.ng",
+    demoPassword: "Demo1234!",
+  },
+  salon: {
+    label: "Salon & Beauty",
+    shortLabel: "Salon",
+    emoji: "✂️",
+    tagline: "Appointment booking, staff schedules & service catalog",
+    description: "Schedule client appointments, manage beauty services, track staff performance, and grow your clientele.",
+    accentClass: "pink",
+    bgClass: "bg-pink-500",
+    textClass: "text-pink-600",
+    borderClass: "border-pink-200",
+    lightBgClass: "bg-pink-50",
+    badgeClass: "bg-pink-100 text-pink-700 border-pink-200",
+    modules: { inventory: false, purchases: false, customers: true, loyalty: true, accounting: true, returns: false, attendance: true, checklists: true },
+    quickActions: [
+      { label: "New Booking", href: "/sales/new" },
+      { label: "Clients", href: "/customers" },
+      { label: "Staff Schedule", href: "/attendance" },
+      { label: "Revenue", href: "/reports" },
+    ],
+    demoEmail: "demo@salon.retailpulse.ng",
+    demoPassword: "Demo1234!",
+  },
+};
+
+export const BUSINESS_TYPE_LIST = (Object.entries(BUSINESS_TYPES) as [BusinessType, BusinessTypeConfig][]).map(
+  ([type, config]) => ({ type, ...config })
+);

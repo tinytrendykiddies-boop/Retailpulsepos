@@ -5,6 +5,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: string;
+  businessType?: string | null;
 }
 
 export interface AuthStore {
