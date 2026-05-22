@@ -1,4 +1,4 @@
-export type BusinessType = "supermarket" | "fashion" | "ready_to_wear" | "food" | "salon";
+export type BusinessType = "supermarket" | "fashion" | "ready_to_wear" | "food" | "salon" | "tailor";
 
 export interface BusinessTypeConfig {
   label: string;
@@ -157,6 +157,32 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
       { label: "Revenue", href: "/reports" },
     ],
     demoEmail: "demo@salon.retailpulse.ng",
+    demoPassword: "Demo1234!",
+  },
+  tailor: {
+    label: "Tailor & Fashion Designer",
+    shortLabel: "Tailor",
+    emoji: "🧵",
+    tagline: "Custom orders, fabric tracking & client measurements",
+    description: "For tailors, seamstresses, and fashion designers who sew and sell. Take custom orders, track fabric & materials, manage client measurements, and invoice completed pieces.",
+    accentClass: "teal",
+    bgClass: "bg-teal-500",
+    textClass: "text-teal-600",
+    borderClass: "border-teal-200",
+    lightBgClass: "bg-teal-50",
+    badgeClass: "bg-teal-100 text-teal-700 border-teal-200",
+    modules: {
+      inventory: true, purchases: true, suppliers: true,
+      customers: true, loyalty: true, accounting: true,
+      returns: false, attendance: true, checklists: true,
+    },
+    quickActions: [
+      { label: "New Order", href: "/sales/new" },
+      { label: "Clients", href: "/customers" },
+      { label: "Fabric Stock", href: "/inventory" },
+      { label: "Expenses", href: "/expenses" },
+    ],
+    demoEmail: "demo@tailor.retailpulse.ng",
     demoPassword: "Demo1234!",
   },
 };
