@@ -86,10 +86,10 @@ export default function TailorDashboard() {
           <div className="flex items-center gap-2 mb-1">
             <span className="text-2xl">🧵</span>
             <h1 className="text-2xl font-bold">{store?.name || "My Atelier"}</h1>
-            <Badge className="bg-teal-100 text-teal-700 border-teal-200">Tailor</Badge>
+            <Badge className="bg-teal-100 text-teal-700 border-teal-200">Fashion Designer</Badge>
             <Badge variant="outline" className="capitalize">{user?.role}</Badge>
           </div>
-          <p className="text-muted-foreground text-sm">Tailor & Fashion Designer Dashboard · {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="text-muted-foreground text-sm">Fashion Designer Dashboard · {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         <div className="flex gap-2">
           <Link href="/customers"><Button variant="outline" size="sm" className="gap-1.5"><Users className="w-3.5 h-3.5" />Clients</Button></Link>

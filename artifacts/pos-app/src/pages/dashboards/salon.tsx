@@ -84,10 +84,10 @@ export default function SalonDashboard() {
           <div className="flex items-center gap-2 mb-1">
             <span className="text-2xl">✂️</span>
             <h1 className="text-2xl font-bold">{store?.name || "My Salon"}</h1>
-            <Badge className="bg-pink-100 text-pink-700 border-pink-200">Salon</Badge>
+            <Badge className="bg-pink-100 text-pink-700 border-pink-200">Salon & Spa</Badge>
             <Badge variant="outline" className="capitalize">{user?.role}</Badge>
           </div>
-          <p className="text-muted-foreground text-sm">Salon & Beauty Dashboard · {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="text-muted-foreground text-sm">Salon & Spa Dashboard · {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         <div className="flex gap-2">
           <Link href="/customers"><Button variant="outline" size="sm" className="gap-1.5"><UserCheck className="w-3.5 h-3.5" />Clients</Button></Link>
