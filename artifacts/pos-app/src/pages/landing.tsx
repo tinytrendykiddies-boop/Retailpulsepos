@@ -308,13 +308,13 @@ export default function Landing() {
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-20 text-center">
           <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-tight mb-6">
-            Simplify Your<br />
-            <span className="text-primary">Retail Business</span>
+            The Smart POS for<br />
+            <span className="text-primary">Modern Retailers</span>
           </h1>
 
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
-            The all-in-one POS, inventory, and accounting platform built for Nigerian retailers.
-            Manage sales, staff, and finances — all from one dashboard.
+            Smart POS for modern retailers. Sell faster, track inventory, manage staff, and grow your business —
+            all from one powerful dashboard built for Nigerian retail.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
@@ -640,8 +640,8 @@ export default function Landing() {
                 RetailPulse
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mb-5">
-                The all-in-one POS, inventory, and accounting platform for Nigerian retailers.
-                Manage your store smarter — from ₦7,500/month.
+                Smart POS for modern Nigerian retailers. Sell, track, manage, and grow —
+                all from one dashboard. From ₦7,500/month.
               </p>
 
               {/* Contact info */}
