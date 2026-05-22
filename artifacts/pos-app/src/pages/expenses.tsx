@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useListExpenses, useCreateExpense, useUpdateExpense, useDeleteExpense, getListExpensesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,10 @@ export default function Expenses() {
   const [endDate, setEndDate] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (window.location.search.includes("add=1")) setIsCreateOpen(true);
+  }, []);
 
   const { data: expenses, isLoading } = useListExpenses({
     category: filterCat || undefined,
@@ -85,7 +89,7 @@ export default function Expenses() {
             <FormItem><FormLabel>Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
           )} />
           <FormField control={form.control} name="amount" render={({ field }) => (
-            <FormItem><FormLabel>Amount ($)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>Amount (₦)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
           )} />
           <FormField control={form.control} name="category" render={({ field }) => (
             <FormItem><FormLabel>Category</FormLabel>

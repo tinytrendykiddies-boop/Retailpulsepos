@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
@@ -17,12 +18,15 @@ import {
   ShoppingCart,
   PlusCircle,
   Truck,
+  Store,
   Users,
+  UserPlus,
+  UserCheck,
   Receipt,
   Undo,
   BarChart3,
-  Store,
   ChevronDown,
+  ChevronRight,
   LogOut,
   UserCircle,
   Shield,
@@ -30,56 +34,319 @@ import {
   Clock,
   ClipboardList,
   Sparkles,
+  Lock,
+  Wallet,
+  TrendingUp,
+  Scale,
+  ArrowLeftRight,
+  Star,
+  Landmark,
+  Plus,
 } from "lucide-react";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type LockLevel = "pro" | "enterprise";
+
+type NavLeaf = {
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  lock?: LockLevel;
+};
+
+type NavGroup = {
+  label: string;
+  items: NavLeaf[];
+};
+
+type FlatSection = {
+  kind: "flat";
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href: string;
+};
+
+type CollapsibleSection = {
+  kind: "collapsible";
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  items?: NavLeaf[];
+  groups?: NavGroup[];
+};
+
+type NavSection = FlatSection | CollapsibleSection;
+
+// ─── Nav definition ───────────────────────────────────────────────────────────
+
+const SECTIONS: NavSection[] = [
+  {
+    kind: "flat",
+    id: "dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    href: "/",
+  },
+  {
+    kind: "collapsible",
+    id: "people",
+    label: "People",
+    icon: Users,
+    groups: [
+      {
+        label: "Staff",
+        items: [
+          { name: "Staff List", href: "/staff", icon: Users },
+          { name: "Add Staff", href: "/staff?add=1", icon: UserPlus },
+          { name: "Clock-in / Clock-out", href: "/attendance", icon: Clock, lock: "enterprise" },
+          { name: "Performance Reports", href: "/people/staff-performance", icon: BarChart3, lock: "pro" },
+        ],
+      },
+      {
+        label: "Customers",
+        items: [
+          { name: "Customer List", href: "/customers", icon: UserCheck },
+          { name: "Add Customer", href: "/customers?add=1", icon: UserPlus },
+          { name: "Loyalty / Discounts", href: "/people/loyalty", icon: Star, lock: "enterprise" },
+          { name: "Customer Reports", href: "/people/customer-reports", icon: BarChart3, lock: "pro" },
+        ],
+      },
+      {
+        label: "Suppliers",
+        items: [
+          { name: "Supplier List", href: "/suppliers", icon: Store },
+          { name: "Add Supplier", href: "/suppliers?add=1", icon: Plus },
+          { name: "Payments", href: "/accounting/payments", icon: Wallet, lock: "pro" },
+          { name: "Performance Reports", href: "/people/supplier-reports", icon: BarChart3, lock: "pro" },
+        ],
+      },
+    ],
+  },
+  {
+    kind: "collapsible",
+    id: "inventory",
+    label: "Inventory",
+    icon: Package,
+    items: [
+      { name: "Products", href: "/inventory", icon: Package },
+      { name: "Categories", href: "/categories", icon: Tags },
+      { name: "Purchases", href: "/purchases", icon: Truck },
+      { name: "Returns", href: "/returns", icon: Undo },
+    ],
+  },
+  {
+    kind: "collapsible",
+    id: "sales",
+    label: "Sales",
+    icon: ShoppingCart,
+    items: [
+      { name: "New Sale", href: "/sales/new", icon: PlusCircle },
+      { name: "Sales History", href: "/sales", icon: Receipt },
+    ],
+  },
+  {
+    kind: "collapsible",
+    id: "accounting",
+    label: "Accounting",
+    icon: Landmark,
+    groups: [
+      {
+        label: "Expenses",
+        items: [
+          { name: "Expense List", href: "/expenses", icon: Receipt },
+          { name: "Add Expense", href: "/expenses?add=1", icon: Plus },
+          { name: "Expense Reports", href: "/accounting/expense-reports", icon: BarChart3, lock: "pro" },
+        ],
+      },
+      {
+        label: "Payments",
+        items: [
+          { name: "Record Payment", href: "/accounting/payments?add=1", icon: PlusCircle },
+          { name: "Payment History", href: "/accounting/payments", icon: Wallet },
+          { name: "Payment Reports", href: "/accounting/payment-reports", icon: BarChart3, lock: "pro" },
+        ],
+      },
+      {
+        label: "Financial Reports",
+        items: [
+          { name: "Profit & Loss", href: "/accounting/profit-loss", icon: TrendingUp, lock: "pro" },
+          { name: "Balance Sheet", href: "/accounting/balance-sheet", icon: Scale, lock: "enterprise" },
+          { name: "Cash Flow", href: "/accounting/cash-flow", icon: ArrowLeftRight, lock: "pro" },
+        ],
+      },
+    ],
+  },
+  {
+    kind: "flat",
+    id: "reports",
+    label: "Reports",
+    icon: BarChart3,
+    href: "/reports",
+  },
+];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function allLeavesOf(section: NavSection): NavLeaf[] {
+  if (section.kind === "flat") return [];
+  if (section.items) return section.items;
+  if (section.groups) return section.groups.flatMap(g => g.items);
+  return [];
+}
+
+function isActivePath(href: string, location: string): boolean {
+  const path = href.split("?")[0];
+  if (path === "/") return location === "/";
+  return location === path || location.startsWith(path + "/");
+}
+
+function isSectionActive(section: NavSection, location: string): boolean {
+  if (section.kind === "flat") return isActivePath(section.href, location);
+  return allLeavesOf(section).some(item => isActivePath(item.href, location));
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+function LeafLink({ item, location }: { item: NavLeaf; location: string }) {
+  const active = isActivePath(item.href, location);
+  return (
+    <Link
+      href={item.href}
+      className={`flex items-center justify-between px-3 py-2 rounded-md transition-colors text-sm ${
+        active
+          ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
+          : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      }`}
+    >
+      <span className="flex items-center gap-2.5 min-w-0">
+        <item.icon className="w-4 h-4 flex-shrink-0" />
+        <span className="truncate">{item.name}</span>
+      </span>
+      {item.lock && (
+        <Lock className="w-3 h-3 flex-shrink-0 text-sidebar-foreground/40 ml-1" />
+      )}
+    </Link>
+  );
+}
+
+function CollapsibleNav({
+  section,
+  isOpen,
+  onToggle,
+  location,
+}: {
+  section: CollapsibleSection;
+  isOpen: boolean;
+  onToggle: () => void;
+  location: string;
+}) {
+  const active = isSectionActive(section, location);
+
+  return (
+    <div>
+      <button
+        onClick={onToggle}
+        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md transition-colors text-sm font-medium ${
+          active && !isOpen
+            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+            : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+        }`}
+      >
+        <span className="flex items-center gap-3">
+          <section.icon className="w-5 h-5" />
+          {section.label}
+        </span>
+        {isOpen ? (
+          <ChevronDown className="w-4 h-4 text-sidebar-foreground/50" />
+        ) : (
+          <ChevronRight className="w-4 h-4 text-sidebar-foreground/50" />
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="ml-2 mt-0.5 border-l border-sidebar-border/40 pl-2 space-y-0.5 mb-1">
+          {/* Flat items */}
+          {section.items?.map(item => (
+            <LeafLink key={item.href} item={item} location={location} />
+          ))}
+
+          {/* Grouped items */}
+          {section.groups?.map(group => (
+            <div key={group.label}>
+              <div className="px-3 pt-3 pb-1">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40">
+                  {group.label}
+                </span>
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map(item => (
+                  <LeafLink key={item.href} item={item} location={location} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Layout ──────────────────────────────────────────────────────────────
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { user, store, logout, trialDaysLeft, hasActiveSubscription } = useAuth();
   const isEnterprise = store?.plan === "enterprise";
+  const isAdmin = user?.role === "admin" || user?.role === "superadmin";
 
-  const navigation = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard },
-    { name: "Inventory", href: "/inventory", icon: Package },
-    { name: "Categories", href: "/categories", icon: Tags },
-    { name: "Sales History", href: "/sales", icon: ShoppingCart },
-    { name: "New Sale", href: "/sales/new", icon: PlusCircle },
-    { name: "Purchases", href: "/purchases", icon: Truck },
-    { name: "Suppliers", href: "/suppliers", icon: Store },
-    { name: "Staff", href: "/staff", icon: Users },
-    { name: "Expenses", href: "/expenses", icon: Receipt },
-    { name: "Returns", href: "/returns", icon: Undo },
-    { name: "Reports", href: "/reports", icon: BarChart3 },
-  ];
+  // Sections that start open: those whose child is currently active
+  const [openSections, setOpenSections] = useState<Set<string>>(() => {
+    const initial = new Set<string>();
+    for (const s of SECTIONS) {
+      if (s.kind === "collapsible" && isSectionActive(s, location)) {
+        initial.add(s.id);
+      }
+    }
+    return initial;
+  });
 
-  const enterpriseNav = [
-    { name: "Attendance", href: "/attendance", icon: Clock },
-    { name: "Checklists", href: "/checklists", icon: ClipboardList },
-  ];
+  // Auto-expand active section when route changes
+  useEffect(() => {
+    setOpenSections(prev => {
+      const next = new Set(prev);
+      for (const s of SECTIONS) {
+        if (s.kind === "collapsible" && isSectionActive(s, location)) {
+          next.add(s.id);
+        }
+      }
+      return next;
+    });
+  }, [location]);
 
-  const adminNav = [
-    ...(user?.role === "admin" || user?.role === "superadmin"
-      ? [{ name: "Admin", href: "/admin", icon: Shield }]
-      : []),
-  ];
-
-  const isActive = (href: string) => {
-    if (href === "/") return location === "/";
-    return location.startsWith(href);
+  const toggle = (id: string) => {
+    setOpenSections(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
-  const NavLink = ({ item }: { item: { name: string; href: string; icon: any } }) => {
-    const active = isActive(item.href);
+  const FlatLink = ({ href, label, icon: Icon }: { href: string; label: string; icon: React.ComponentType<{ className?: string }> }) => {
+    const active = isActivePath(href, location);
     return (
       <Link
-        href={item.href}
+        href={href}
         className={`flex items-center px-3 py-2.5 rounded-md transition-colors text-sm font-medium ${
           active
             ? "bg-sidebar-primary text-sidebar-primary-foreground"
             : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         }`}
       >
-        <item.icon className="mr-3 h-5 w-5" />
-        {item.name}
+        <Icon className="mr-3 h-5 w-5" />
+        {label}
       </Link>
     );
   };
@@ -88,7 +355,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <aside className="w-64 bg-sidebar text-sidebar-foreground flex flex-col">
         {/* Logo */}
-        <div className="h-16 flex items-center px-6 border-b border-sidebar-border font-bold text-xl tracking-tight text-white gap-2">
+        <div className="h-16 flex items-center px-6 border-b border-sidebar-border font-bold text-xl tracking-tight text-white gap-2 flex-shrink-0">
           <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center text-white">
             <BarChart3 size={18} strokeWidth={2.5} />
           </div>
@@ -97,31 +364,46 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Trial banner */}
         {store?.subscriptionStatus === "trial" && trialDaysLeft <= 3 && (
-          <div className="mx-3 mt-3 px-3 py-2 bg-amber-500/20 border border-amber-500/30 rounded-md text-xs text-amber-300 flex items-center gap-2">
+          <div className="mx-3 mt-3 px-3 py-2 bg-amber-500/20 border border-amber-500/30 rounded-md text-xs text-amber-300 flex items-center gap-2 flex-shrink-0">
             <AlertTriangle className="w-3 h-3 flex-shrink-0" />
             <span>{trialDaysLeft === 0 ? "Trial expires today!" : `${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left in trial`}</span>
           </div>
         )}
 
-        {/* Nav */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-          {navigation.map((item) => <NavLink key={item.name} item={item} />)}
+        {/* Scrollable nav */}
+        <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+          {SECTIONS.map(section => {
+            if (section.kind === "flat") {
+              return <FlatLink key={section.id} href={section.href} label={section.label} icon={section.icon} />;
+            }
+            return (
+              <CollapsibleNav
+                key={section.id}
+                section={section}
+                isOpen={openSections.has(section.id)}
+                onToggle={() => toggle(section.id)}
+                location={location}
+              />
+            );
+          })}
 
-          {/* Enterprise section */}
+          {/* Enterprise separator */}
           <div className="pt-3 pb-1">
             <div className="flex items-center gap-1.5 px-3 mb-1">
-              <span className="text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider">Enterprise</span>
-              {!isEnterprise && <span className="text-xs bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">Pro</span>}
+              <span className="text-[10px] font-semibold text-sidebar-foreground/40 uppercase tracking-widest">Enterprise</span>
+              {!isEnterprise && <Lock className="w-3 h-3 text-sidebar-foreground/40" />}
             </div>
-            {enterpriseNav.map((item) => <NavLink key={item.name} item={item} />)}
-            <NavLink item={{ name: "Add-ons", href: "/addons", icon: Sparkles }} />
+            <FlatLink href="/checklists" label="Checklists" icon={ClipboardList} />
+            <FlatLink href="/addons" label="Add-ons" icon={Sparkles} />
           </div>
 
-          {adminNav.map((item) => <NavLink key={item.name} item={item} />)}
+          {isAdmin && (
+            <FlatLink href="/admin" label="Admin" icon={Shield} />
+          )}
         </nav>
 
         {/* User menu */}
-        <div className="border-t border-sidebar-border p-3">
+        <div className="border-t border-sidebar-border p-3 flex-shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="w-full flex items-center gap-3 px-3 py-2 rounded-md hover:bg-sidebar-accent transition-colors text-left">
@@ -172,7 +454,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* Trial warning bar */}
         {store?.subscriptionStatus === "trial" && trialDaysLeft <= 7 && trialDaysLeft > 3 && (
-          <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 flex items-center justify-between">
+          <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 flex items-center justify-between flex-shrink-0">
             <p className="text-sm text-amber-800 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4" />
               Your free trial expires in {trialDaysLeft} days.

@@ -15,6 +15,8 @@ import dashboardRouter from "./dashboard";
 import attendanceRouter from "./attendance";
 import checklistsRouter from "./checklists";
 import accountingRouter from "./accounting";
+import customersRouter from "./customers";
+import peopleRouter from "./people";
 import { requireAuth, requireSubscription } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -40,5 +42,7 @@ router.use("/dashboard", requireAuth, requireSubscription, dashboardRouter);
 router.use("/attendance", requireAuth, requireSubscription, attendanceRouter);
 router.use("/checklists", requireAuth, requireSubscription, checklistsRouter);
 router.use("/accounting", requireAuth, requireSubscription, accountingRouter);
+router.use("/customers", requireAuth, requireSubscription, customersRouter);
+router.use("/people", requireAuth, requireSubscription, peopleRouter);
 
 export default router;

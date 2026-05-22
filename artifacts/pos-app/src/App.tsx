@@ -8,6 +8,19 @@ import NotFound from "@/pages/not-found";
 
 import Dashboard from "@/pages/dashboard";
 import Inventory from "@/pages/inventory";
+import Customers from "@/pages/customers";
+
+import AccountingPayments from "@/pages/accounting-payments";
+import AccountingExpenseReports from "@/pages/accounting-expense-reports";
+import AccountingPaymentReports from "@/pages/accounting-payment-reports";
+import AccountingProfitLoss from "@/pages/accounting-profit-loss";
+import AccountingBalanceSheet from "@/pages/accounting-balance-sheet";
+import AccountingCashFlow from "@/pages/accounting-cash-flow";
+
+import PeopleStaffPerformance from "@/pages/people-staff-performance";
+import PeopleSupplierReports from "@/pages/people-supplier-reports";
+import PeopleCustomerReports from "@/pages/people-customer-reports";
+import PeopleLoyalty from "@/pages/people-loyalty";
 import Categories from "@/pages/categories";
 import Sales from "@/pages/sales";
 import NewSale from "@/pages/new-sale";
@@ -65,22 +78,51 @@ function AppRoutes() {
   return (
     <Layout>
       <Switch>
+        {/* Core */}
         <Route path="/" component={Dashboard} />
+        <Route path="/reports" component={Reports} />
+
+        {/* Inventory */}
         <Route path="/inventory" component={Inventory} />
         <Route path="/categories" component={Categories} />
+        <Route path="/purchases" component={Purchases} />
+        <Route path="/returns" component={Returns} />
+
+        {/* Sales */}
         <Route path="/sales/new" component={NewSale} />
         <Route path="/sales" component={Sales} />
-        <Route path="/purchases" component={Purchases} />
-        <Route path="/suppliers" component={Suppliers} />
+
+        {/* People — Staff */}
         <Route path="/staff" component={Staff} />
-        <Route path="/expenses" component={Expenses} />
-        <Route path="/returns" component={Returns} />
-        <Route path="/reports" component={Reports} />
         <Route path="/attendance" component={Attendance} />
+        <Route path="/people/staff-performance" component={PeopleStaffPerformance} />
+
+        {/* People — Customers */}
+        <Route path="/customers" component={Customers} />
+        <Route path="/people/loyalty" component={PeopleLoyalty} />
+        <Route path="/people/customer-reports" component={PeopleCustomerReports} />
+
+        {/* People — Suppliers */}
+        <Route path="/suppliers" component={Suppliers} />
+        <Route path="/people/supplier-reports" component={PeopleSupplierReports} />
+
+        {/* Accounting */}
+        <Route path="/expenses" component={Expenses} />
+        <Route path="/accounting/payments" component={AccountingPayments} />
+        <Route path="/accounting/expense-reports" component={AccountingExpenseReports} />
+        <Route path="/accounting/payment-reports" component={AccountingPaymentReports} />
+        <Route path="/accounting/profit-loss" component={AccountingProfitLoss} />
+        <Route path="/accounting/balance-sheet" component={AccountingBalanceSheet} />
+        <Route path="/accounting/cash-flow" component={AccountingCashFlow} />
+
+        {/* Enterprise */}
         <Route path="/checklists" component={Checklists} />
         <Route path="/addons" component={Addons} />
+
+        {/* Admin */}
         <Route path="/admin" component={Admin} />
         <Route path="/subscribe" component={Subscribe} />
+
         <Route component={NotFound} />
       </Switch>
     </Layout>
