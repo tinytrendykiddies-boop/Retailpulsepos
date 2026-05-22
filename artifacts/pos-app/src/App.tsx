@@ -47,6 +47,7 @@ import FashionDashboard from "@/pages/dashboards/fashion";
 import FoodDashboard from "@/pages/dashboards/food";
 import ReadyToWearDashboard from "@/pages/dashboards/ready-to-wear";
 import SalonDashboard from "@/pages/dashboards/salon";
+import TailorDashboard from "@/pages/dashboards/tailor";
 import { OnboardingChecklist } from "@/components/onboarding-checklist";
 import { WelcomeModal } from "@/components/welcome-modal";
 import { Loader2 } from "lucide-react";
@@ -72,6 +73,7 @@ function SmartDashboard() {
     case "food":        content = <FoodDashboard />; break;
     case "ready_to_wear": content = <ReadyToWearDashboard />; break;
     case "salon":       content = <SalonDashboard />; break;
+    case "tailor":      content = <TailorDashboard />; break;
     default:            content = <Dashboard />; break;
   }
   return (

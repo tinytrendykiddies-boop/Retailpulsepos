@@ -1,0 +1,207 @@
+import { useState, useEffect } from "react";
+import { Link } from "wouter";
+import { useAuth } from "@/context/auth";
+import { formatCurrency } from "@/lib/currency";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Scissors, Package, TrendingUp, Users, BarChart3,
+  ArrowRight, ShoppingBag, Layers,
+} from "lucide-react";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function StatCard({ label, value, sub, icon: Icon, color }: {
+  label: string; value: string; sub?: string; icon: React.ElementType; color: string;
+}) {
+  return (
+    <div className="bg-card border border-border rounded-xl p-5">
+      <div className="flex items-start justify-between mb-3">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${color}`}>
+          <Icon className="w-4 h-4" />
+        </div>
+      </div>
+      <div className="text-2xl font-bold">{value}</div>
+      {sub && <div className="text-xs text-muted-foreground mt-1">{sub}</div>}
+    </div>
+  );
+}
+
+export default function TailorDashboard() {
+  const { user, store } = useAuth();
+  const isOwner = user?.role === "admin" || user?.role === "superadmin";
+
+  const [stats, setStats] = useState({ todayRevenue: 0, todayTx: 0, monthRevenue: 0, totalFabrics: 0, totalClients: 0, totalExpenses: 0 });
+  const [recentOrders, setRecentOrders] = useState<any[]>([]);
+  const [fabricStock, setFabricStock] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const today = new Date().toISOString().split("T")[0];
+        const now = new Date();
+        const [salesRes, productsRes, customersRes, expensesRes] = await Promise.allSettled([
+          fetch(`${BASE}/api/sales`, { credentials: "include" }),
+          fetch(`${BASE}/api/products`, { credentials: "include" }),
+          fetch(`${BASE}/api/customers`, { credentials: "include" }),
+          fetch(`${BASE}/api/expenses`, { credentials: "include" }),
+        ]);
+        const sales = salesRes.status === "fulfilled" && salesRes.value.ok ? await salesRes.value.json() : [];
+        const products = productsRes.status === "fulfilled" && productsRes.value.ok ? await productsRes.value.json() : [];
+        const customers = customersRes.status === "fulfilled" && customersRes.value.ok ? await customersRes.value.json() : [];
+        const expenses = expensesRes.status === "fulfilled" && expensesRes.value.ok ? await expensesRes.value.json() : [];
+
+        const todaySales = sales.filter((s: any) => new Date(s.createdAt).toISOString().startsWith(today));
+        const monthSales = sales.filter((s: any) => {
+          const d = new Date(s.createdAt);
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        });
+        const monthExpenses = expenses.filter((e: any) => {
+          const d = new Date(e.createdAt);
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        });
+
+        setStats({
+          todayRevenue: todaySales.reduce((s: number, x: any) => s + Number(x.total || 0), 0),
+          todayTx: todaySales.length,
+          monthRevenue: monthSales.reduce((s: number, x: any) => s + Number(x.total || 0), 0),
+          totalFabrics: (products as any[]).filter((p: any) => p.isActive).length,
+          totalClients: (customers as any[]).length,
+          totalExpenses: monthExpenses.reduce((s: number, e: any) => s + Number(e.amount || 0), 0),
+        });
+        setRecentOrders(sales.slice(0, 5));
+        setFabricStock((products as any[]).filter((p: any) => p.isActive).slice(0, 5));
+      } finally { setLoading(false); }
+    };
+    load();
+  }, []);
+
+  return (
+    <div className="p-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-2xl">🧵</span>
+            <h1 className="text-2xl font-bold">{store?.name || "My Atelier"}</h1>
+            <Badge className="bg-teal-100 text-teal-700 border-teal-200">Tailor</Badge>
+            <Badge variant="outline" className="capitalize">{user?.role}</Badge>
+          </div>
+          <p className="text-muted-foreground text-sm">Tailor & Fashion Designer Dashboard · {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" })}</p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/customers"><Button variant="outline" size="sm" className="gap-1.5"><Users className="w-3.5 h-3.5" />Clients</Button></Link>
+          <Link href="/sales/new"><Button size="sm" className="gap-1.5 bg-teal-600 hover:bg-teal-700"><Scissors className="w-3.5 h-3.5" />New Order</Button></Link>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard label="Today's Revenue" value={formatCurrency(stats.todayRevenue)} icon={TrendingUp} color="bg-teal-100 text-teal-600" sub={`${stats.todayTx} orders`} />
+        <StatCard label="This Month" value={formatCurrency(stats.monthRevenue)} icon={BarChart3} color="bg-blue-100 text-blue-600" />
+        <StatCard label="Total Clients" value={String(stats.totalClients)} icon={Users} color="bg-indigo-100 text-indigo-600" />
+        <StatCard label="Monthly Expenses" value={formatCurrency(stats.totalExpenses)} icon={Layers} color="bg-amber-100 text-amber-600" />
+      </div>
+
+      {/* Quick Actions */}
+      <div>
+        <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">Quick Actions</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { label: "New Order", href: "/sales/new", icon: Scissors, color: "bg-teal-50 border-teal-200 hover:bg-teal-100" },
+            { label: "Fabric Stock", href: "/inventory", icon: Package, color: "bg-indigo-50 border-indigo-200 hover:bg-indigo-100" },
+            { label: "Clients", href: "/customers", icon: Users, color: "bg-blue-50 border-blue-200 hover:bg-blue-100" },
+            { label: "Expenses", href: "/expenses", icon: Layers, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },
+          ].map(a => (
+            <Link key={a.label} href={a.href}>
+              <div className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${a.color}`}>
+                <a.icon className="w-5 h-5 text-foreground/70" />
+                <span className="text-sm font-medium">{a.label}</span>
+                <ArrowRight className="w-3.5 h-3.5 ml-auto text-muted-foreground" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        {/* Fabric / Material Stock */}
+        <div className="bg-card border border-border rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-semibold flex items-center gap-2"><Package className="w-4 h-4 text-teal-500" />Materials & Stock ({stats.totalFabrics})</h3>
+            <Link href="/inventory"><span className="text-xs text-primary hover:underline cursor-pointer">Manage →</span></Link>
+          </div>
+          {fabricStock.length === 0 ? (
+            <div className="text-center py-6">
+              <Package className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No fabrics or materials added yet</p>
+              <Link href="/inventory?add=1"><Button size="sm" className="mt-3 bg-teal-600 hover:bg-teal-700">Add First Item</Button></Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {fabricStock.map((p: any) => (
+                <div key={p.id} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+                  <div>
+                    <div className="text-sm font-medium">{p.name}</div>
+                    <div className="text-xs text-muted-foreground">{p.sku || "—"}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-medium">{formatCurrency(Number(p.price))}</div>
+                    <div className={`text-xs ${p.stock <= 5 ? "text-amber-600" : "text-muted-foreground"}`}>{p.stock} in stock</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Orders */}
+        <div className="bg-card border border-border rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-semibold">Recent Orders</h3>
+            <Link href="/sales"><span className="text-xs text-primary hover:underline cursor-pointer">View all →</span></Link>
+          </div>
+          {recentOrders.length === 0 ? (
+            <div className="text-center py-8">
+              <ShoppingBag className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No orders recorded yet</p>
+              <Link href="/sales/new"><Button size="sm" className="mt-3 bg-teal-600 hover:bg-teal-700">Record First Order</Button></Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {recentOrders.map((s: any) => (
+                <div key={s.id} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+                  <div>
+                    <div className="text-sm font-medium">Order #{s.id}</div>
+                    <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}</div>
+                  </div>
+                  <div className="text-sm font-semibold">{formatCurrency(Number(s.total))}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {isOwner && (
+        <div className="bg-muted/40 border border-border rounded-xl p-5">
+          <h3 className="font-semibold mb-3 flex items-center gap-2"><BarChart3 className="w-4 h-4 text-teal-500" />Owner Analytics</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: "Profit & Loss", href: "/accounting/profit-loss" },
+              { label: "Client Reports", href: "/people/customer-reports" },
+              { label: "Staff Performance", href: "/people/staff-performance" },
+              { label: "Expense Reports", href: "/accounting/expense-reports" },
+            ].map(l => (
+              <Link key={l.label} href={l.href}>
+                <Button variant="outline" size="sm" className="w-full text-xs">{l.label}</Button>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

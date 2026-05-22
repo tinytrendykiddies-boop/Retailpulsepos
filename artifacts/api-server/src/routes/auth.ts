@@ -8,7 +8,7 @@ import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail } from "
 
 const router = Router();
 
-const VALID_BUSINESS_TYPES = ["supermarket", "fashion", "ready_to_wear", "food", "salon"];
+const VALID_BUSINESS_TYPES = ["supermarket", "fashion", "ready_to_wear", "food", "salon", "tailor"];
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
