@@ -4,8 +4,26 @@ import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, BarChart3, CheckCircle } from "lucide-react";
+import { Loader2, BarChart3, CheckCircle, RefreshCw, Eye, EyeOff, Copy, Check } from "lucide-react";
 import { Link } from "wouter";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function generatePassword(length = 12): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghjkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const special = "!@#$%&";
+  const all = upper + lower + digits + special;
+  const required = [
+    upper[Math.floor(Math.random() * upper.length)],
+    lower[Math.floor(Math.random() * lower.length)],
+    digits[Math.floor(Math.random() * digits.length)],
+    special[Math.floor(Math.random() * special.length)],
+  ];
+  const rest = Array.from({ length: length - 4 }, () => all[Math.floor(Math.random() * all.length)]);
+  return [...required, ...rest].sort(() => Math.random() - 0.5).join("");
+}
 
 export default function Signup() {
   const [, setLocation] = useLocation();
@@ -13,8 +31,20 @@ export default function Signup() {
   const [form, setForm] = useState({ storeName: "", name: "", email: "", password: "", confirmPassword: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const handleGenerate = () => {
+    const pwd = generatePassword(14);
+    setForm(p => ({ ...p, password: pwd, confirmPassword: pwd }));
+    setShowPassword(true);
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(form.password);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,7 +70,12 @@ export default function Signup() {
     }
   };
 
-  const features = ["7-day free trial", "No credit card required", "Full access to all features", "Cancel anytime"];
+  const features = [
+    "7-day free trial",
+    "No credit card required",
+    "Full access to all features",
+    "Cancel anytime",
+  ];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-indigo-950 flex items-center justify-center p-4">
@@ -54,7 +89,7 @@ export default function Signup() {
             <span className="text-2xl font-bold text-white">RetailPulse</span>
           </div>
           <h2 className="text-3xl font-bold text-white mb-3">Run your store smarter.</h2>
-          <p className="text-slate-400 mb-8">The complete POS & inventory management system built for Nigerian retailers.</p>
+          <p className="text-slate-400 mb-8">The complete POS &amp; inventory management system built for Nigerian retailers.</p>
           <div className="space-y-3">
             {features.map(f => (
               <div key={f} className="flex items-center gap-3 text-slate-300">
@@ -62,6 +97,10 @@ export default function Signup() {
                 <span>{f}</span>
               </div>
             ))}
+          </div>
+          <div className="mt-8 p-4 bg-white/5 border border-white/10 rounded-xl">
+            <p className="text-slate-300 text-sm font-medium mb-1">Your login credentials will be emailed to you</p>
+            <p className="text-slate-500 text-xs">Use the password generator to create a strong, secure password. A copy will be sent to your email.</p>
           </div>
         </div>
 
@@ -82,31 +121,108 @@ export default function Signup() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="text-sm font-medium">Store Name</label>
-                  <Input placeholder="My Awesome Store" value={form.storeName} onChange={e => setForm(p => ({ ...p, storeName: e.target.value }))} required className="mt-1" />
+                  <Input
+                    placeholder="My Awesome Store"
+                    value={form.storeName}
+                    onChange={e => setForm(p => ({ ...p, storeName: e.target.value }))}
+                    required
+                    className="mt-1"
+                  />
                 </div>
                 <div>
                   <label className="text-sm font-medium">Your Name</label>
-                  <Input placeholder="John Doe" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required className="mt-1" />
+                  <Input
+                    placeholder="John Doe"
+                    value={form.name}
+                    onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+                    required
+                    className="mt-1"
+                  />
                 </div>
                 <div>
                   <label className="text-sm font-medium">Email</label>
-                  <Input type="email" placeholder="you@yourstore.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required className="mt-1" />
+                  <Input
+                    type="email"
+                    placeholder="you@yourstore.com"
+                    value={form.email}
+                    onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
+                    required
+                    className="mt-1"
+                    autoComplete="email"
+                  />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+
+                {/* Password with generator */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
                     <label className="text-sm font-medium">Password</label>
-                    <Input type="password" placeholder="Min 8 chars" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required className="mt-1" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 text-xs gap-1 text-primary"
+                      onClick={handleGenerate}
+                    >
+                      <RefreshCw className="w-3 h-3" /> Generate strong password
+                    </Button>
                   </div>
-                  <div>
-                    <label className="text-sm font-medium">Confirm</label>
-                    <Input type="password" placeholder="Repeat" value={form.confirmPassword} onChange={e => setForm(p => ({ ...p, confirmPassword: e.target.value }))} required className="mt-1" />
+                  <div className="relative">
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Min 8 characters"
+                      value={form.password}
+                      onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
+                      required
+                      autoComplete="new-password"
+                      className="pr-20 font-mono"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {form.password && (
+                        <button
+                          type="button"
+                          onClick={handleCopy}
+                          className="text-muted-foreground hover:text-foreground p-1 rounded"
+                          title="Copy password"
+                        >
+                          {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(v => !v)}
+                        className="text-muted-foreground hover:text-foreground p-1 rounded"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
+                  {form.password && (
+                    <PasswordStrength password={form.password} />
+                  )}
                 </div>
+
+                <div>
+                  <label className="text-sm font-medium">Confirm Password</label>
+                  <Input
+                    type="password"
+                    placeholder="Repeat password"
+                    value={form.confirmPassword}
+                    onChange={e => setForm(p => ({ ...p, confirmPassword: e.target.value }))}
+                    required
+                    autoComplete="new-password"
+                    className="mt-1"
+                  />
+                </div>
+
                 {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>}
+
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                   Start Free Trial
                 </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  Your login credentials will be sent to your email address.
+                </p>
                 <p className="text-center text-sm text-muted-foreground">
                   Already have an account?{" "}
                   <Link href="/login" className="text-primary font-medium hover:underline">Sign in</Link>
@@ -115,6 +231,40 @@ export default function Signup() {
             </CardContent>
           </Card>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PasswordStrength({ password }: { password: string }) {
+  const checks = [
+    { label: "8+ characters", ok: password.length >= 8 },
+    { label: "Uppercase", ok: /[A-Z]/.test(password) },
+    { label: "Number", ok: /\d/.test(password) },
+    { label: "Special char", ok: /[^a-zA-Z0-9]/.test(password) },
+  ];
+  const score = checks.filter(c => c.ok).length;
+  const color = score <= 1 ? "bg-destructive" : score === 2 ? "bg-amber-500" : score === 3 ? "bg-yellow-400" : "bg-emerald-500";
+  const label = score <= 1 ? "Weak" : score === 2 ? "Fair" : score === 3 ? "Good" : "Strong";
+
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="flex gap-1">
+        {[1, 2, 3, 4].map(i => (
+          <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= score ? color : "bg-muted"}`} />
+        ))}
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex gap-3">
+          {checks.map(c => (
+            <span key={c.label} className={`text-xs ${c.ok ? "text-emerald-600" : "text-muted-foreground"}`}>
+              {c.ok ? "✓" : "○"} {c.label}
+            </span>
+          ))}
+        </div>
+        <span className={`text-xs font-medium ${score <= 1 ? "text-destructive" : score === 4 ? "text-emerald-600" : "text-amber-600"}`}>
+          {label}
+        </span>
       </div>
     </div>
   );

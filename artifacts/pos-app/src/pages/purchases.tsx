@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useListPurchases, useCreatePurchase, useUpdatePurchase, useListSuppliers, useListProducts, getListPurchasesQueryKey } from "@workspace/api-client-react";
+import { useListPurchases, useUpdatePurchase, useListSuppliers, useListProducts, getListPurchasesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,8 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, Trash2, CheckCircle } from "lucide-react";
+import { Loader2, Plus, Trash2, CheckCircle, Package, PenLine } from "lucide-react";
 import { format } from "date-fns";
+import { useMutation } from "@tanstack/react-query";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   pending: "secondary",
@@ -16,14 +19,20 @@ const STATUS_VARIANTS: Record<string, "default" | "secondary" | "outline" | "des
   cancelled: "destructive",
 };
 
-type PurchaseItem = { productId: number; productName: string; quantity: number; unitCost: number };
+type ItemMode = "existing" | "custom";
+type PurchaseItem = {
+  mode: ItemMode;
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitCost: number;
+};
 
 export default function Purchases() {
   const queryClient = useQueryClient();
   const { data: purchases, isLoading } = useListPurchases();
   const { data: suppliers } = useListSuppliers();
   const { data: products } = useListProducts();
-  const createPurchase = useCreatePurchase();
   const updatePurchase = useUpdatePurchase();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -32,18 +41,39 @@ export default function Purchases() {
   const [expectedDate, setExpectedDate] = useState("");
   const [notes, setNotes] = useState("");
 
-  const addItem = () => {
-    setItems(prev => [...prev, { productId: 0, productName: "", quantity: 1, unitCost: 0 }]);
+  const createPurchaseMutation = useMutation({
+    mutationFn: async (payload: any) => {
+      const res = await fetch(`${BASE}/api/purchases`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to create purchase");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
+      setIsCreateOpen(false);
+      setSupplierId(""); setItems([]); setExpectedDate(""); setNotes("");
+    },
+  });
+
+  const addItem = (mode: ItemMode = "existing") => {
+    setItems(prev => [...prev, { mode, productId: 0, productName: "", quantity: 1, unitCost: 0 }]);
   };
 
-  const updateItem = (idx: number, key: keyof PurchaseItem, value: any) => {
+  const updateItem = (idx: number, updates: Partial<PurchaseItem>) => {
     setItems(prev => prev.map((item, i) => {
       if (i !== idx) return item;
-      if (key === "productId") {
-        const p = products?.find(p => p.id === Number(value));
-        return { ...item, productId: Number(value), productName: p?.name || "", unitCost: Number(p?.costPrice ?? 0) };
+      const merged = { ...item, ...updates };
+      // If selecting existing product, auto-fill name and cost
+      if (updates.productId !== undefined && updates.productId > 0) {
+        const p = products?.find(p => p.id === updates.productId);
+        if (p) merged.productName = p.name;
+        merged.unitCost = Number((products?.find(p => p.id === updates.productId) as any)?.costPrice ?? 0);
       }
-      return { ...item, [key]: value };
+      return merged;
     }));
   };
 
@@ -51,21 +81,23 @@ export default function Purchases() {
 
   const total = items.reduce((s, i) => s + i.quantity * i.unitCost, 0);
 
+  const isValid = supplierId && items.length > 0 && items.every(i => {
+    if (i.mode === "custom") return i.productName.trim().length > 0;
+    return i.productId > 0;
+  });
+
   const handleSubmit = () => {
-    if (!supplierId || items.length === 0 || items.some(i => !i.productId)) return;
-    createPurchase.mutate({
-      data: {
-        supplierId: Number(supplierId),
-        items: items.map(i => ({ productId: i.productId, quantity: i.quantity, unitCost: i.unitCost })),
-        notes: notes || undefined,
-        expectedDate: expectedDate || undefined,
-      }
-    }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
-        setIsCreateOpen(false);
-        setSupplierId(""); setItems([]); setExpectedDate(""); setNotes("");
-      }
+    if (!isValid) return;
+    createPurchaseMutation.mutate({
+      supplierId: Number(supplierId),
+      items: items.map(i => ({
+        productId: i.mode === "existing" ? i.productId : 0,
+        customProductName: i.mode === "custom" ? i.productName : undefined,
+        quantity: i.quantity,
+        unitCost: i.unitCost,
+      })),
+      notes: notes || undefined,
+      expectedDate: expectedDate || undefined,
     });
   };
 
@@ -93,53 +125,112 @@ export default function Purchases() {
                 <div>
                   <label className="text-sm font-medium">Supplier</label>
                   <Select value={supplierId} onValueChange={setSupplierId}>
-                    <SelectTrigger><SelectValue placeholder="Select supplier" /></SelectTrigger>
-                    <SelectContent>{suppliers?.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Select supplier" /></SelectTrigger>
+                    <SelectContent>
+                      {suppliers?.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+                    </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <label className="text-sm font-medium">Expected Date</label>
-                  <Input type="date" value={expectedDate} onChange={e => setExpectedDate(e.target.value)} />
+                  <Input type="date" value={expectedDate} onChange={e => setExpectedDate(e.target.value)} className="mt-1" />
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium">Items</label>
-                  <Button variant="outline" size="sm" onClick={addItem}><Plus className="w-3 h-3 mr-1" /> Add Item</Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => addItem("existing")} className="gap-1 h-7 text-xs">
+                      <Package className="w-3 h-3" /> From Inventory
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => addItem("custom")} className="gap-1 h-7 text-xs">
+                      <PenLine className="w-3 h-3" /> New Product
+                    </Button>
+                  </div>
                 </div>
+
+                {items.length === 0 && (
+                  <div className="text-center py-4 text-sm text-muted-foreground border-2 border-dashed rounded-lg">
+                    Add items from your inventory, or type in a new product name
+                  </div>
+                )}
+
                 {items.map((item, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-2 items-end">
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-end p-2 rounded-lg bg-muted/30 border">
                     <div className="col-span-5">
-                      <Select value={item.productId ? String(item.productId) : ""} onValueChange={v => updateItem(idx, "productId", v)}>
-                        <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Product" /></SelectTrigger>
-                        <SelectContent>{products?.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}</SelectContent>
-                      </Select>
+                      {item.mode === "existing" ? (
+                        <>
+                          <label className="text-xs text-muted-foreground">Product (from inventory)</label>
+                          <Select
+                            value={item.productId ? String(item.productId) : ""}
+                            onValueChange={v => updateItem(idx, { productId: Number(v) })}
+                          >
+                            <SelectTrigger className="h-8 text-sm mt-0.5"><SelectValue placeholder="Select product" /></SelectTrigger>
+                            <SelectContent>
+                              {products?.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </>
+                      ) : (
+                        <>
+                          <label className="text-xs text-muted-foreground">Product name (new)</label>
+                          <Input
+                            placeholder="e.g. Indomie Noodles x48"
+                            value={item.productName}
+                            onChange={e => updateItem(idx, { productName: e.target.value })}
+                            className="h-8 text-sm mt-0.5"
+                          />
+                        </>
+                      )}
                     </div>
                     <div className="col-span-2">
-                      <Input type="number" placeholder="Qty" value={item.quantity} onChange={e => updateItem(idx, "quantity", Number(e.target.value))} className="h-8 text-sm" />
+                      <label className="text-xs text-muted-foreground">Qty</label>
+                      <Input
+                        type="number" min="1"
+                        value={item.quantity}
+                        onChange={e => updateItem(idx, { quantity: Number(e.target.value) })}
+                        className="h-8 text-sm mt-0.5"
+                      />
                     </div>
                     <div className="col-span-3">
-                      <Input type="number" placeholder="Unit cost" step="0.01" value={item.unitCost} onChange={e => updateItem(idx, "unitCost", Number(e.target.value))} className="h-8 text-sm" />
+                      <label className="text-xs text-muted-foreground">Unit Cost (₦)</label>
+                      <Input
+                        type="number" step="0.01" min="0"
+                        value={item.unitCost}
+                        onChange={e => updateItem(idx, { unitCost: Number(e.target.value) })}
+                        className="h-8 text-sm mt-0.5"
+                      />
                     </div>
-                    <div className="col-span-1 text-sm text-muted-foreground">₦{(item.quantity * item.unitCost).toFixed(0)}</div>
-                    <div className="col-span-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeItem(idx)}><Trash2 className="w-3 h-3" /></Button>
+                    <div className="col-span-1 text-sm font-medium text-right pb-1">
+                      ₦{(item.quantity * item.unitCost).toLocaleString("en-NG", { minimumFractionDigits: 0 })}
+                    </div>
+                    <div className="col-span-1 pb-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeItem(idx)}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
                     </div>
                   </div>
                 ))}
+
                 {items.length > 0 && (
-                  <div className="text-right text-sm font-bold">Total: ${total.toFixed(2)}</div>
+                  <div className="text-right text-sm font-bold border-t pt-2">
+                    Total: <span className="text-primary text-base">₦{total.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</span>
+                  </div>
                 )}
               </div>
 
               <div>
                 <label className="text-sm font-medium">Notes</label>
-                <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional notes..." />
+                <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional notes..." className="mt-1" />
               </div>
 
-              <Button className="w-full" onClick={handleSubmit} disabled={createPurchase.isPending || !supplierId || items.length === 0}>
-                {createPurchase.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              <Button
+                className="w-full"
+                onClick={handleSubmit}
+                disabled={createPurchaseMutation.isPending || !isValid}
+              >
+                {createPurchaseMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 Create Purchase Order
               </Button>
             </div>
@@ -170,7 +261,9 @@ export default function Purchases() {
                 <TableCell className="font-medium">{p.supplierName}</TableCell>
                 <TableCell>{p.expectedDate ? format(new Date(p.expectedDate), "MMM d, yyyy") : "—"}</TableCell>
                 <TableCell><Badge variant={STATUS_VARIANTS[p.status] || "outline"}>{p.status}</Badge></TableCell>
-                <TableCell className="text-right font-medium">₦{p.totalAmount.toFixed(2)}</TableCell>
+                <TableCell className="text-right font-medium">
+                  ₦{Number(p.totalAmount).toLocaleString("en-NG", { minimumFractionDigits: 2 })}
+                </TableCell>
                 <TableCell>
                   {p.status === "pending" && (
                     <Button variant="outline" size="sm" onClick={() => markReceived(p.id)} disabled={updatePurchase.isPending}>

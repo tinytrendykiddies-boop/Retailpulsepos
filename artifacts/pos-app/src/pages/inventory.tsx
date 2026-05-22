@@ -31,33 +31,63 @@ const schema = z.object({
 });
 
 // ----- Import Modal -----
+function normaliseRows(raw: any[], isEnterprise: boolean): { rows: any[]; autoNameCount: number; autoSkuCount: number } {
+  const capped = raw.slice(0, isEnterprise ? raw.length : 50);
+  let autoNameCount = 0;
+  let autoSkuCount = 0;
+  const ts = Date.now();
+  const rows = capped.map((r, i) => {
+    const out = { ...r };
+    if (!out.name || String(out.name).trim() === "") {
+      out.name = `Unnamed Product ${i + 1}`;
+      autoNameCount++;
+    }
+    if (!out.sku || String(out.sku).trim() === "") {
+      out.sku = `IMP-${ts}-${String(i + 1).padStart(3, "0")}`;
+      autoSkuCount++;
+    }
+    if (!out.price) out.price = 0;
+    return out;
+  });
+  return { rows, autoNameCount, autoSkuCount };
+}
+
 function ImportModal({ onClose }: { onClose: () => void }) {
   const { store } = useAuth();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<any[]>([]);
+  const [rawRows, setRawRows] = useState<any[]>([]);
   const [fileName, setFileName] = useState("");
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<{ success: number; failed: number; errors: string[] } | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
 
   const isEnterprise = store?.plan === "enterprise";
-  const batchLimit = isEnterprise ? Infinity : 50;
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
+    setResult(null);
+    setConfirmed(false);
     const reader = new FileReader();
     reader.onload = (ev) => {
       const data = new Uint8Array(ev.target!.result as ArrayBuffer);
       const workbook = XLSX.read(data, { type: "array" });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" }) as any[];
-      setPreview(rows.slice(0, isEnterprise ? rows.length : 50));
+      setRawRows(rows);
     };
     reader.readAsArrayBuffer(file);
-    setResult(null);
   };
+
+  const hasPriceCol = rawRows.length > 0 && "price" in rawRows[0];
+  const { rows: preview, autoNameCount, autoSkuCount } = rawRows.length > 0
+    ? normaliseRows(rawRows, isEnterprise)
+    : { rows: [], autoNameCount: 0, autoSkuCount: 0 };
+
+  const hasPartialData = autoNameCount > 0 || autoSkuCount > 0;
+  const canImport = hasPriceCol && (hasPartialData ? confirmed : true);
 
   const handleImport = async () => {
     if (!preview.length) return;
@@ -79,9 +109,6 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const REQUIRED_COLS = ["name", "sku", "price"];
-  const hasRequiredCols = preview.length > 0 && REQUIRED_COLS.every(c => c in preview[0]);
-
   return (
     <div className="space-y-4">
       {!isEnterprise && (
@@ -89,41 +116,73 @@ function ImportModal({ onClose }: { onClose: () => void }) {
           <Crown className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
           <div>
             <span className="font-medium text-amber-900">Basic/Pro plan:</span>{" "}
-            <span className="text-amber-700">Import is limited to 50 products per batch. Upgrade to Enterprise for unlimited bulk import.</span>
+            <span className="text-amber-700">Import is limited to 50 rows per batch. Upgrade to Enterprise for unlimited bulk import.</span>
           </div>
         </div>
       )}
 
-      <div className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => fileRef.current?.click()}>
+      <div
+        className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:bg-muted/30 transition-colors"
+        onClick={() => fileRef.current?.click()}
+      >
         <FileSpreadsheet className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
         <p className="font-medium">{fileName || "Click to select CSV or Excel file"}</p>
-        <p className="text-xs text-muted-foreground mt-1">Required columns: name, sku, price · Optional: costPrice, stock, unit, description</p>
+        <p className="text-xs text-muted-foreground mt-1">
+          Required column: <code>price</code> · Recommended: <code>name</code>, <code>sku</code> · Optional: <code>costPrice</code>, <code>stock</code>, <code>unit</code>, <code>description</code>
+        </p>
+        <p className="text-xs text-muted-foreground mt-0.5 italic">Missing name or SKU? We'll fill them in automatically — you can edit them later.</p>
         <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleFile} />
       </div>
 
-      {!hasRequiredCols && preview.length > 0 && (
-        <div className="text-sm text-destructive bg-destructive/10 px-4 py-2 rounded-lg">
-          Missing required columns. Your file needs at least: name, sku, price
+      {rawRows.length > 0 && !hasPriceCol && (
+        <div className="text-sm text-destructive bg-destructive/10 px-4 py-3 rounded-lg flex items-center gap-2">
+          <XCircle className="w-4 h-4 flex-shrink-0" />
+          Missing required column: <strong>price</strong>. Please add a price column to your file.
         </div>
       )}
 
-      {hasRequiredCols && (
+      {hasPriceCol && hasPartialData && !result && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 space-y-2 text-sm">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+            <div className="font-medium text-amber-900">Some fields are missing in your file</div>
+          </div>
+          {autoNameCount > 0 && <p className="text-amber-700 ml-6">• <strong>{autoNameCount}</strong> product{autoNameCount > 1 ? "s" : ""} have no name — will be imported as <em>"Unnamed Product N"</em></p>}
+          {autoSkuCount > 0 && <p className="text-amber-700 ml-6">• <strong>{autoSkuCount}</strong> product{autoSkuCount > 1 ? "s" : ""} have no SKU — a unique SKU will be auto-generated</p>}
+          <p className="text-amber-700 ml-6 text-xs">You can edit these from the Inventory page after import.</p>
+          <label className="flex items-center gap-2 ml-6 cursor-pointer">
+            <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="rounded" />
+            <span className="text-amber-800 font-medium">I understand — import anyway and I'll fix these later</span>
+          </label>
+        </div>
+      )}
+
+      {hasPriceCol && preview.length > 0 && (
         <>
           <div className="text-sm text-muted-foreground">
             Preview: <strong>{preview.length}</strong> product{preview.length !== 1 ? "s" : ""} ready to import
-            {!isEnterprise && preview.length >= 50 && <span className="text-amber-600"> (capped at 50 for your plan)</span>}
+            {!isEnterprise && rawRows.length > 50 && <span className="text-amber-600"> · {rawRows.length - 50} rows trimmed (plan limit)</span>}
           </div>
-          <div className="overflow-auto max-h-[240px] border rounded-lg text-xs">
+          <div className="overflow-auto max-h-[200px] border rounded-lg text-xs">
             <table className="w-full">
               <thead className="bg-muted sticky top-0">
-                <tr>{Object.keys(preview[0]).slice(0, 6).map(k => <th key={k} className="px-3 py-2 text-left font-medium">{k}</th>)}</tr>
+                <tr>
+                  {["name", "sku", "price", "costPrice", "stock", "unit"].map(k => (
+                    <th key={k} className="px-3 py-2 text-left font-medium">{k}</th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
-                {preview.slice(0, 20).map((row, i) => (
-                  <tr key={i} className="border-t hover:bg-muted/30">
-                    {Object.values(row).slice(0, 6).map((v: any, j) => <td key={j} className="px-3 py-1.5 text-muted-foreground">{String(v).slice(0, 30)}</td>)}
+                {preview.slice(0, 15).map((row, i) => (
+                  <tr key={i} className={`border-t ${(row._autoName || row._autoSku) ? "bg-amber-50/50" : "hover:bg-muted/30"}`}>
+                    {["name", "sku", "price", "costPrice", "stock", "unit"].map((k, j) => (
+                      <td key={j} className="px-3 py-1.5 text-muted-foreground">{String(row[k] ?? "").slice(0, 28)}</td>
+                    ))}
                   </tr>
                 ))}
+                {preview.length > 15 && (
+                  <tr><td colSpan={6} className="px-3 py-2 text-center text-muted-foreground italic">...and {preview.length - 15} more rows</td></tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -134,19 +193,28 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         <div className={`rounded-lg px-4 py-3 text-sm ${result.success > 0 ? "bg-emerald-50 border border-emerald-200" : "bg-destructive/10 border border-destructive/20"}`}>
           <div className="flex items-center gap-2 font-medium">
             {result.success > 0 ? <CheckCircle className="w-4 h-4 text-emerald-600" /> : <XCircle className="w-4 h-4 text-destructive" />}
-            Imported {result.success} products successfully{result.failed > 0 ? `, ${result.failed} failed` : ""}
+            {result.success > 0 ? `Imported ${result.success} products successfully` : "Import failed"}
+            {result.failed > 0 && ` · ${result.failed} failed`}
           </div>
+          {result.success > 0 && hasPartialData && (
+            <p className="text-emerald-700 text-xs mt-1">
+              Products with auto-generated names/SKUs can be edited in Inventory.
+            </p>
+          )}
           {result.errors.slice(0, 3).map((e, i) => <p key={i} className="text-muted-foreground text-xs mt-1">{e}</p>)}
         </div>
       )}
 
       <div className="flex justify-end gap-3">
         <Button variant="outline" onClick={onClose}>Close</Button>
-        {hasRequiredCols && !result && (
-          <Button onClick={handleImport} disabled={importing} className="gap-2">
+        {hasPriceCol && !result && (
+          <Button onClick={handleImport} disabled={importing || !canImport} className="gap-2">
             {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             Import {preview.length} Products
           </Button>
+        )}
+        {result?.success && result.success > 0 && (
+          <Button onClick={onClose}>Done</Button>
         )}
       </div>
     </div>
@@ -269,7 +337,7 @@ export default function Inventory() {
     </Form>
   );
 
-  const planLimit = store?.plan === "pro" ? 1500 : store?.plan === "enterprise" ? null : 1000;
+  const planLimit = store?.plan === "enterprise" ? null : store?.plan === "pro" ? 2000 : store?.plan === "basic" ? 1500 : null;
   const productCount = products?.length ?? 0;
 
   return (

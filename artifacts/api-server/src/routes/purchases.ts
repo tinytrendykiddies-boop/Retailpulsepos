@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, purchasesTable, purchaseItemsTable, suppliersTable, productsTable } from "@workspace/db";
 import { eq, and, SQL } from "drizzle-orm";
-import { CreatePurchaseBody, GetPurchaseParams, UpdatePurchaseParams, UpdatePurchaseBody, ListPurchasesQueryParams } from "@workspace/api-zod";
+import { GetPurchaseParams, UpdatePurchaseParams, UpdatePurchaseBody, ListPurchasesQueryParams } from "@workspace/api-zod";
 
 const router = Router();
 
@@ -11,15 +11,56 @@ function generateOrderNumber(): string {
   return `PO-${ts}-${rnd}`;
 }
 
+interface PurchaseItemInput {
+  productId?: number;
+  customProductName?: string;
+  quantity: number;
+  unitCost: number;
+}
+
+interface CreatePurchaseInput {
+  supplierId: number;
+  items: PurchaseItemInput[];
+  notes?: string;
+  expectedDate?: string;
+}
+
+function validateCreatePurchase(body: any): { data: CreatePurchaseInput } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Invalid body" };
+  if (!body.supplierId || typeof body.supplierId !== "number") return { error: "supplierId is required" };
+  if (!Array.isArray(body.items) || body.items.length === 0) return { error: "items must be a non-empty array" };
+  for (const item of body.items) {
+    if (typeof item.quantity !== "number" || item.quantity < 1) return { error: "Each item requires quantity >= 1" };
+    if (typeof item.unitCost !== "number" || item.unitCost < 0) return { error: "Each item requires unitCost >= 0" };
+  }
+  return {
+    data: {
+      supplierId: Number(body.supplierId),
+      items: body.items.map((i: any) => ({
+        productId: Number(i.productId ?? 0),
+        customProductName: i.customProductName || undefined,
+        quantity: Number(i.quantity),
+        unitCost: Number(i.unitCost),
+      })),
+      notes: body.notes || undefined,
+      expectedDate: body.expectedDate || undefined,
+    }
+  };
+}
+
+async function resolveProductName(productId: number, customProductName?: string | null): Promise<string> {
+  if (customProductName) return customProductName;
+  if (productId > 0) {
+    const [prod] = await db.select().from(productsTable).where(eq(productsTable.id, productId));
+    return prod?.name ?? "Unknown Product";
+  }
+  return "Custom Item";
+}
+
 async function formatPurchaseDetail(p: typeof purchasesTable.$inferSelect) {
   const [supplier] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, p.supplierId));
   const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, p.id));
-  const productIds = [...new Set(items.map(i => i.productId))];
-  const productMap = new Map<number, string>();
-  for (const pid of productIds) {
-    const [prod] = await db.select().from(productsTable).where(eq(productsTable.id, pid));
-    if (prod) productMap.set(pid, prod.name);
-  }
+
   return {
     id: p.id,
     orderNumber: p.orderNumber,
@@ -30,13 +71,13 @@ async function formatPurchaseDetail(p: typeof purchasesTable.$inferSelect) {
     notes: p.notes ?? null,
     expectedDate: p.expectedDate ? p.expectedDate.toISOString() : null,
     createdAt: p.createdAt.toISOString(),
-    items: items.map(i => ({
+    items: await Promise.all(items.map(async i => ({
       productId: i.productId,
-      productName: productMap.get(i.productId) ?? "",
+      productName: await resolveProductName(i.productId, i.customProductName),
       quantity: i.quantity,
       unitCost: Number(i.unitCost),
       total: Number(i.total),
-    })),
+    }))),
   };
 }
 
@@ -72,16 +113,14 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const parsed = CreatePurchaseBody.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
+  const validated = validateCreatePurchase(req.body);
+  if ("error" in validated) return res.status(400).json({ error: validated.error });
 
-  const { supplierId, items, notes, expectedDate } = parsed.data;
+  const { supplierId, items, notes, expectedDate } = validated.data;
   let totalAmount = 0;
-  for (const item of items) {
-    totalAmount += item.quantity * item.unitCost;
-  }
-  const orderNumber = generateOrderNumber();
+  for (const item of items) totalAmount += item.quantity * item.unitCost;
 
+  const orderNumber = generateOrderNumber();
   const [purchase] = await db.insert(purchasesTable).values({
     orderNumber,
     supplierId,
@@ -94,7 +133,8 @@ router.post("/", async (req, res) => {
   for (const item of items) {
     await db.insert(purchaseItemsTable).values({
       purchaseId: purchase.id,
-      productId: item.productId,
+      productId: item.productId ?? 0,
+      customProductName: item.customProductName ?? null,
       quantity: item.quantity,
       unitCost: String(item.unitCost),
       total: String(item.quantity * item.unitCost),
@@ -124,15 +164,15 @@ router.patch("/:id", async (req, res) => {
   const [purchase] = await db.update(purchasesTable).set(updateData).where(eq(purchasesTable.id, p.data.id)).returning();
   if (!purchase) return res.status(404).json({ error: "Not found" });
 
-  // If status changed to "received", add stock
+  // When status → received, add stock for tracked products only
   if (parsed.data.status === "received") {
     const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, purchase.id));
     for (const item of items) {
-      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
-      if (product) {
-        await db.update(productsTable)
-          .set({ stock: product.stock + item.quantity })
-          .where(eq(productsTable.id, item.productId));
+      if (item.productId > 0) {
+        const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
+        if (product) {
+          await db.update(productsTable).set({ stock: product.stock + item.quantity }).where(eq(productsTable.id, item.productId));
+        }
       }
     }
   }

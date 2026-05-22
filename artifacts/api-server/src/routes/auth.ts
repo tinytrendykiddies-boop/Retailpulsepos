@@ -2,7 +2,8 @@ import { Router, Response } from "express";
 import bcrypt from "bcryptjs";
 import { db, usersTable, storesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { signToken, verifyToken, requireAuth } from "../middleware/auth";
+import { signToken, requireAuth } from "../middleware/auth";
+import { sendWelcomeEmail, sendStaffInviteEmail } from "../lib/email";
 
 const router = Router();
 
@@ -10,7 +11,7 @@ const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  maxAge: 7 * 24 * 60 * 60 * 1000,
   path: "/",
 };
 
@@ -28,7 +29,6 @@ router.post("/signup", async (req, res) => {
     return res.status(400).json({ error: "Password must be at least 8 characters" });
   }
 
-  // Check if email already registered
   const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
   if (existing.length > 0) {
     return res.status(409).json({ error: "Email already registered" });
@@ -37,7 +37,6 @@ router.post("/signup", async (req, res) => {
   const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const passwordHash = await bcrypt.hash(password, 12);
 
-  // Create store
   const [store] = await db.insert(storesTable).values({
     name: storeName,
     email: email.toLowerCase(),
@@ -46,7 +45,6 @@ router.post("/signup", async (req, res) => {
     trialEndsAt,
   }).returning();
 
-  // Create admin user
   const [user] = await db.insert(usersTable).values({
     storeId: store.id,
     name,
@@ -54,6 +52,9 @@ router.post("/signup", async (req, res) => {
     passwordHash,
     role: "admin",
   }).returning();
+
+  // Send welcome email (non-blocking)
+  sendWelcomeEmail({ name, email: email.toLowerCase(), storeName, password }).catch(() => {});
 
   const token = signToken({ userId: user.id, storeId: store.id, role: user.role, email: user.email, name: user.name });
   setTokenCookie(res, token);
@@ -114,14 +115,13 @@ router.get("/me", requireAuth, async (req, res) => {
   });
 });
 
-// GET /api/auth/staff - list staff for current store (admin/manager only)
+// GET /api/auth/store-users
 router.get("/store-users", requireAuth, async (req, res) => {
   const users = await db.select().from(usersTable).where(eq(usersTable.storeId, req.user!.storeId));
   return res.json(users.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, isActive: u.isActive, createdAt: u.createdAt.toISOString() })));
 });
 
-// POST /api/auth/invite - invite a staff/manager user (admin only)
-// Auto-generates a temporary password and returns it so admin can share with invitee
+// POST /api/auth/invite — auto-generates temp password, sends email
 router.post("/invite", requireAuth, async (req, res) => {
   if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
     return res.status(403).json({ error: "Admin only" });
@@ -132,7 +132,9 @@ router.post("/invite", requireAuth, async (req, res) => {
   const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
   if (existing.length > 0) return res.status(409).json({ error: "Email already in use" });
 
-  // Generate a readable temp password
+  const [store] = await db.select().from(storesTable).where(eq(storesTable.id, req.user!.storeId));
+
+  // Generate readable temp password
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
   const tempPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 
@@ -144,6 +146,15 @@ router.post("/invite", requireAuth, async (req, res) => {
     passwordHash,
     role: role || "staff",
   }).returning();
+
+  // Send invite email (non-blocking)
+  sendStaffInviteEmail({
+    name,
+    email: email.toLowerCase(),
+    storeName: store?.name || "your store",
+    inviterName: req.user!.name,
+    tempPassword,
+  }).catch(() => {});
 
   return res.status(201).json({
     id: user.id,

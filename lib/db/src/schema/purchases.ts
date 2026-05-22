@@ -16,7 +16,8 @@ export const purchasesTable = pgTable("purchases", {
 export const purchaseItemsTable = pgTable("purchase_items", {
   id: serial("id").primaryKey(),
   purchaseId: integer("purchase_id").notNull(),
-  productId: integer("product_id").notNull(),
+  productId: integer("product_id").notNull().default(0),
+  customProductName: text("custom_product_name"),
   quantity: integer("quantity").notNull(),
   unitCost: numeric("unit_cost", { precision: 12, scale: 2 }).notNull(),
   total: numeric("total", { precision: 12, scale: 2 }).notNull(),

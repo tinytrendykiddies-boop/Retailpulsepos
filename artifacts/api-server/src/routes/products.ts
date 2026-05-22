@@ -6,8 +6,8 @@ import { CreateProductBody, UpdateProductBody, GetProductParams, UpdateProductPa
 const router = Router();
 
 const PLAN_LIMITS: Record<string, number> = {
-  basic: 1000,
-  pro: 1500,
+  basic: 1500,
+  pro: 2000,
   enterprise: Infinity,
   trial: Infinity,
 };

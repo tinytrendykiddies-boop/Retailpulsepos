@@ -1,0 +1,93 @@
+import nodemailer from "nodemailer";
+
+function getTransporter() {
+  if (!process.env.SMTP_HOST) return null;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT) || 587,
+    secure: process.env.SMTP_SECURE === "true",
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+}
+
+const FROM = process.env.SMTP_FROM || "RetailPulse <noreply@retailpulse.app>";
+const APP_URL = process.env.APP_URL || "https://retailpulse.app";
+
+function baseTemplate(content: string) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetailPulse</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f4f5f7;margin:0;padding:0}.wrap{max-width:560px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}.header{background:linear-gradient(135deg,#312e81,#4338ca);padding:32px 40px;text-align:center}.header h1{color:#fff;margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}.header p{color:#c7d2fe;margin:6px 0 0;font-size:14px}.body{padding:32px 40px}.body h2{font-size:20px;font-weight:700;color:#111827;margin:0 0 8px}.body p{color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 16px}.cred{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px 20px;margin:20px 0}.cred-row{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;border-bottom:1px solid #f3f4f6}.cred-row:last-child{border-bottom:none}.cred-label{color:#6b7280}.cred-val{font-weight:600;color:#111827;font-family:monospace}.btn{display:inline-block;background:#4338ca;color:#fff;text-decoration:none;padding:12px 28px;border-radius:8px;font-size:15px;font-weight:600;margin:8px 0}.footer{background:#f9fafb;border-top:1px solid #e5e7eb;padding:20px 40px;text-align:center;font-size:12px;color:#9ca3af}</style>
+</head>
+<body><div class="wrap">${content}<div class="footer">RetailPulse · POS &amp; Inventory for Nigerian Retailers · <a href="${APP_URL}" style="color:#6b7280">retailpulse.app</a></div></div></body>
+</html>`;
+}
+
+export async function sendWelcomeEmail({
+  name, email, storeName, password,
+}: { name: string; email: string; storeName: string; password: string }) {
+  const t = getTransporter();
+  if (!t) return;
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `Welcome to RetailPulse — Your free trial has started! 🎉`,
+      html: baseTemplate(`
+        <div class="header">
+          <h1>🛒 RetailPulse</h1>
+          <p>POS &amp; Inventory Management</p>
+        </div>
+        <div class="body">
+          <h2>Welcome, ${name}! 🎉</h2>
+          <p>Your store <strong>${storeName}</strong> is ready on RetailPulse. Your 7-day free trial has started — no credit card needed.</p>
+          <p>Here are your login credentials. Keep them safe:</p>
+          <div class="cred">
+            <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${email}</span></div>
+            <div class="cred-row"><span class="cred-label">Password</span><span class="cred-val">${password}</span></div>
+          </div>
+          <a href="${APP_URL}" class="btn">Open RetailPulse</a>
+          <p style="margin-top:20px;font-size:13px;color:#6b7280">You can change your password after logging in. If you didn't create this account, please ignore this email.</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send welcome email:", err);
+  }
+}
+
+export async function sendStaffInviteEmail({
+  name, email, storeName, inviterName, tempPassword,
+}: { name: string; email: string; storeName: string; inviterName: string; tempPassword: string }) {
+  const t = getTransporter();
+  if (!t) return;
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `You've been invited to ${storeName} on RetailPulse`,
+      html: baseTemplate(`
+        <div class="header">
+          <h1>🛒 RetailPulse</h1>
+          <p>You've been invited!</p>
+        </div>
+        <div class="body">
+          <h2>Hi ${name}! 👋</h2>
+          <p><strong>${inviterName}</strong> has invited you to join <strong>${storeName}</strong> on RetailPulse as a staff member.</p>
+          <p>Use these credentials to log in. You can change your password after your first login:</p>
+          <div class="cred">
+            <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${email}</span></div>
+            <div class="cred-row"><span class="cred-label">Temporary Password</span><span class="cred-val">${tempPassword}</span></div>
+          </div>
+          <a href="${APP_URL}/login" class="btn">Log In Now</a>
+          <p style="margin-top:20px;font-size:13px;color:#6b7280">Please change your password after your first login for security.</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send invite email:", err);
+  }
+}
