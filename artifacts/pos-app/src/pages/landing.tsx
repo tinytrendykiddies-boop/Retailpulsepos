@@ -1,12 +1,13 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Package,
   ShoppingCart,
   Users,
   BarChart3,
-  Receipt,
   Landmark,
   CheckCircle2,
   Star,
@@ -17,22 +18,36 @@ import {
   Zap,
   Clock,
   RefreshCcw,
+  Mail,
+  Phone,
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+  Twitter,
+  Linkedin,
+  Instagram,
+  Facebook,
+  MessageCircle,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+// ─── Data ──────────────────────────────────────────────────────────────────
 
 const PLANS = [
   {
     name: "Basic",
     price: "₦9,900",
     period: "/month",
-    description: "Great for small retailers getting started.",
+    description: "Perfect for small retailers just getting started.",
     features: [
       "Up to 1,500 products",
-      "Sales & inventory management",
+      "Full POS & sales management",
+      "Inventory tracking & alerts",
       "Supplier & purchase orders",
       "Staff management",
       "Basic expense tracking",
+      "Sales history & receipts",
       "7-day free trial",
     ],
     cta: "Start Free Trial",
@@ -42,7 +57,7 @@ const PLANS = [
     name: "Pro",
     price: "₦24,900",
     period: "/month",
-    description: "Powerful reporting and analytics for growing stores.",
+    description: "Advanced analytics and reporting for growing stores.",
     features: [
       "Up to 2,000 products",
       "Everything in Basic",
@@ -61,7 +76,7 @@ const PLANS = [
     name: "Enterprise",
     price: "₦49,900",
     period: "/month",
-    description: "Full suite with advanced features for large operations.",
+    description: "Full suite with premium features for large operations.",
     features: [
       "Unlimited products",
       "Everything in Pro",
@@ -70,7 +85,7 @@ const PLANS = [
       "Staff Clock-in / Clock-out",
       "Checklists & Operations",
       "Add-ons & Integrations",
-      "Priority support",
+      "Dedicated support",
     ],
     cta: "Contact Sales",
     highlight: false,
@@ -81,42 +96,40 @@ const FEATURES = [
   {
     icon: ShoppingCart,
     title: "Point of Sale",
-    description: "Fast, intuitive POS built for Nigerian retail. Process sales, apply discounts, and print receipts instantly.",
+    description:
+      "Fast, intuitive POS built for Nigerian retail. Process sales, apply discounts, accept cash/card/transfer, and print receipts instantly.",
   },
   {
     icon: Package,
     title: "Inventory Management",
-    description: "Track stock levels in real-time. Get low-stock alerts and never run out of your best-selling products.",
+    description:
+      "Track stock levels in real-time. Set reorder points, get low-stock alerts, and never run out of your best-selling products.",
   },
   {
     icon: Users,
     title: "Staff & Customers",
-    description: "Manage your team, track performance, and build customer loyalty with discount rates and points.",
+    description:
+      "Manage your team with role-based access, track performance, and build customer loyalty with points and discount rates.",
   },
   {
     icon: Landmark,
-    title: "Accounting",
-    description: "Full accounting suite — expenses, payments, P&L, balance sheet, and cash flow all in one place.",
+    title: "Full Accounting",
+    description:
+      "Expenses, payments, P&L, balance sheet, and cash flow — a complete back-office accounting suite in one dashboard.",
   },
   {
     icon: BarChart3,
     title: "Reports & Analytics",
-    description: "Understand your business with detailed sales reports, revenue trends, and category breakdowns.",
+    description:
+      "Understand your business with detailed sales reports, revenue trends, category breakdowns, and profit analysis.",
   },
   {
-    icon: Truck,
+    icon: TruckIcon,
     title: "Purchases & Suppliers",
-    description: "Create purchase orders, track deliveries, and analyse spend per supplier.",
+    description:
+      "Create purchase orders, track deliveries from suppliers, manage returns, and analyse your cost of goods.",
   },
 ];
-
-function Truck({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
-    </svg>
-  );
-}
 
 const STATS = [
   { value: "10,000+", label: "Products Tracked" },
@@ -125,14 +138,140 @@ const STATS = [
   { value: "99.9%", label: "Uptime" },
 ];
 
+const TESTIMONIALS = [
+  {
+    name: "Adaeze Okonkwo",
+    role: "Owner, FreshMart Superstore · Lagos",
+    body: "RetailPulse transformed how we run our store. The P&L report alone saved us hours every month — we now know exactly where our money is going.",
+    stars: 5,
+  },
+  {
+    name: "Emeka Chukwu",
+    role: "Manager, ChukwuMart Provisions · Abuja",
+    body: "The inventory alerts are a lifesaver. We used to run out of fast-moving goods every week. Now we reorder on time every time.",
+    stars: 5,
+  },
+  {
+    name: "Fatima Aliyu",
+    role: "Owner, Aliyu General Stores · Kano",
+    body: "I love that everything is in Naira and the interface is simple. My staff learned the POS in under an hour. Best investment I've made for my business.",
+    stars: 5,
+  },
+];
+
+const FAQS = [
+  {
+    q: "Do I need a credit card to start the free trial?",
+    a: "No. Your 7-day free trial starts the moment you sign up — no card required. You'll only be asked for payment details when you choose a plan after the trial.",
+  },
+  {
+    q: "Can I use RetailPulse on my phone?",
+    a: "Yes. RetailPulse is fully responsive and works on smartphones, tablets, and desktops. Your staff can use it at the till on any device.",
+  },
+  {
+    q: "How is payment processed?",
+    a: "All payments are handled securely by Paystack, Nigeria's leading payment gateway. You can pay with your debit card or via bank transfer.",
+  },
+  {
+    q: "Can I add multiple staff with different access levels?",
+    a: "Yes. You can create admin, manager, and staff accounts. Each level has appropriate access — staff can process sales, managers can view reports, and admins control everything.",
+  },
+  {
+    q: "What happens to my data if I cancel?",
+    a: "Your data is safe for 30 days after cancellation. You can export all your sales, inventory, and financial records as CSV at any time.",
+  },
+  {
+    q: "Is there a limit on the number of sales transactions?",
+    a: "No — all plans include unlimited sales transactions. The product limits only apply to the number of distinct products in your catalogue.",
+  },
+];
+
+const FOOTER_LINKS = {
+  Product: [
+    { label: "Features", action: "features" },
+    { label: "Pricing", action: "pricing" },
+    { label: "Demo", action: "demo" },
+    { label: "Changelog", href: "#" },
+    { label: "Roadmap", href: "#" },
+  ],
+  Company: [
+    { label: "About Us", href: "#" },
+    { label: "Blog", href: "#" },
+    { label: "Careers", href: "#" },
+    { label: "Press Kit", href: "#" },
+    { label: "Partners", href: "#" },
+  ],
+  Support: [
+    { label: "Help Centre", href: "#" },
+    { label: "Contact Us", href: "#" },
+    { label: "System Status", href: "#" },
+    { label: "API Docs", href: "#" },
+    { label: "Video Tutorials", href: "#" },
+  ],
+  Legal: [
+    { label: "Privacy Policy", href: "#" },
+    { label: "Terms of Service", href: "#" },
+    { label: "Cookie Policy", href: "#" },
+    { label: "Refund Policy", href: "#" },
+    { label: "Security", href: "#" },
+  ],
+};
+
+// ─── Small helpers ─────────────────────────────────────────────────────────
+
+function TruckIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+    </svg>
+  );
+}
+
+function StarRating({ count }: { count: number }) {
+  return (
+    <div className="flex gap-0.5">
+      {Array.from({ length: count }).map((_, i) => (
+        <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
+      ))}
+    </div>
+  );
+}
+
+function FaqItem({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-border last:border-0">
+      <button
+        className="w-full flex items-center justify-between py-5 text-left gap-4"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="font-medium text-base">{q}</span>
+        {open ? (
+          <ChevronUp className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+        ) : (
+          <ChevronDown className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+        )}
+      </button>
+      {open && (
+        <p className="text-muted-foreground text-sm leading-relaxed pb-5 pr-8">{a}</p>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ──────────────────────────────────────────────────────────────────
+
 export default function Landing() {
-  const scrollTo = (id: string) => {
+  const [email, setEmail] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+
+  const scrollTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* ── Sticky Nav ──────────────────────────────────────────── */}
+
+      {/* ══ Sticky Nav ══════════════════════════════════════════════ */}
       <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2 font-bold text-xl">
@@ -145,6 +284,8 @@ export default function Landing() {
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             <button onClick={() => scrollTo("features")} className="hover:text-foreground transition-colors">Features</button>
             <button onClick={() => scrollTo("pricing")} className="hover:text-foreground transition-colors">Pricing</button>
+            <button onClick={() => scrollTo("testimonials")} className="hover:text-foreground transition-colors">Reviews</button>
+            <button onClick={() => scrollTo("faq")} className="hover:text-foreground transition-colors">FAQ</button>
             <button onClick={() => scrollTo("demo")} className="hover:text-foreground transition-colors">Demo</button>
           </nav>
 
@@ -161,16 +302,15 @@ export default function Landing() {
         </div>
       </header>
 
-      {/* ── Hero ────────────────────────────────────────────────── */}
+      {/* ══ Hero ════════════════════════════════════════════════════ */}
       <section className="relative overflow-hidden">
-        {/* Background gradient */}
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-background pointer-events-none" />
         <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/3" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-20 text-center">
           <Badge variant="secondary" className="mb-6 gap-1.5 px-3 py-1 text-sm">
             <Zap className="w-3.5 h-3.5 text-amber-500" />
-            Built for Nigerian retailers · Prices in Naira
+            Built for Nigerian retailers · All prices in ₦
           </Badge>
 
           <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-tight mb-6">
@@ -194,7 +334,6 @@ export default function Landing() {
             </Button>
           </div>
 
-          {/* Social proof stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl mx-auto">
             {STATS.map(s => (
               <div key={s.label} className="text-center">
@@ -206,7 +345,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Features ────────────────────────────────────────────── */}
+      {/* ══ Features ════════════════════════════════════════════════ */}
       <section id="features" className="py-24 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-16">
@@ -215,7 +354,6 @@ export default function Landing() {
               From the till to the back office — RetailPulse covers every part of your retail operation.
             </p>
           </div>
-
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {FEATURES.map(f => (
               <div key={f.title} className="bg-background rounded-xl p-6 border border-border hover:shadow-md transition-shadow">
@@ -230,7 +368,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Why RetailPulse ─────────────────────────────────────── */}
+      {/* ══ Why RetailPulse ═════════════════════════════════════════ */}
       <section className="py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
@@ -248,8 +386,8 @@ export default function Landing() {
                   { icon: Shield, text: "Role-based access — admin, manager, and staff levels" },
                   { icon: Clock, text: "Staff clock-in/out with attendance tracking" },
                   { icon: RefreshCcw, text: "Sales returns and refund management built-in" },
-                  { icon: Store, text: "Multi-store ready with isolated store data" },
-                  { icon: Star, text: "Loyalty points and customer discount management" },
+                  { icon: Store, text: "Multi-store ready with fully isolated store data" },
+                  { icon: Star, text: "Loyalty points and per-customer discount management" },
                 ].map(item => (
                   <li key={item.text} className="flex items-start gap-3">
                     <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -260,9 +398,10 @@ export default function Landing() {
                 ))}
               </ul>
             </div>
+
+            {/* Mock dashboard */}
             <div className="bg-muted/50 rounded-2xl p-8 border border-border">
               <div className="space-y-4">
-                {/* Simulated dashboard card */}
                 <div className="bg-background rounded-lg p-4 border border-border">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-sm font-medium text-muted-foreground">Today's Revenue</span>
@@ -283,9 +422,15 @@ export default function Landing() {
                 </div>
                 <div className="bg-background rounded-lg p-4 border border-border">
                   <div className="text-xs text-muted-foreground mb-2">Top Products Today</div>
-                  {["Indomie Noodles (x140)", "Zobo Drink (x96)", "Semovita 2kg (x73)"].map(p => (
-                    <div key={p} className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0">
-                      <span className="text-sm">{p}</span>
+                  {[
+                    ["Indomie Noodles", "x140", "₦56,000"],
+                    ["Zobo Drink 50cl", "x96", "₦28,800"],
+                    ["Semovita 2kg", "x73", "₦43,800"],
+                  ].map(([name, qty, rev]) => (
+                    <div key={name} className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0">
+                      <span className="text-sm">{name}</span>
+                      <span className="text-xs text-muted-foreground">{qty}</span>
+                      <span className="text-xs font-medium">{rev}</span>
                     </div>
                   ))}
                 </div>
@@ -295,13 +440,13 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Pricing ─────────────────────────────────────────────── */}
+      {/* ══ Pricing ═════════════════════════════════════════════════ */}
       <section id="pricing" className="py-24 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-16">
             <h2 className="text-4xl font-bold tracking-tight mb-4">Simple, transparent pricing</h2>
             <p className="text-muted-foreground text-lg">
-              All plans include a 7-day free trial. No credit card required.
+              All plans start with a 7-day free trial. No credit card required to begin.
             </p>
           </div>
 
@@ -322,7 +467,6 @@ export default function Landing() {
                     </Badge>
                   </div>
                 )}
-
                 <div className="mb-6">
                   <h3 className={`text-xl font-bold mb-1 ${plan.highlight ? "text-primary-foreground" : ""}`}>{plan.name}</h3>
                   <p className={`text-sm mb-4 ${plan.highlight ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{plan.description}</p>
@@ -331,7 +475,6 @@ export default function Landing() {
                     <span className={`text-sm mb-1.5 ${plan.highlight ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{plan.period}</span>
                   </div>
                 </div>
-
                 <ul className="space-y-3 flex-1 mb-8">
                   {plan.features.map(f => (
                     <li key={f} className="flex items-start gap-2.5 text-sm">
@@ -340,7 +483,6 @@ export default function Landing() {
                     </li>
                   ))}
                 </ul>
-
                 <Link href={`${BASE}/signup`}>
                   <Button
                     className={`w-full ${plan.highlight ? "bg-white text-primary hover:bg-white/90" : ""}`}
@@ -353,11 +495,41 @@ export default function Landing() {
               </div>
             ))}
           </div>
+
+          {/* Pricing footnote */}
+          <p className="text-center text-sm text-muted-foreground mt-10">
+            All prices are in Nigerian Naira (₦) and billed monthly. Annual billing available — save up to 20%.
+            Payments processed securely by <span className="font-medium text-foreground">Paystack</span>.
+          </p>
         </div>
       </section>
 
-      {/* ── Demo ────────────────────────────────────────────────── */}
-      <section id="demo" className="py-24">
+      {/* ══ Testimonials ════════════════════════════════════════════ */}
+      <section id="testimonials" className="py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl font-bold tracking-tight mb-4">Trusted by retailers across Nigeria</h2>
+            <p className="text-muted-foreground text-lg">
+              Hear from store owners who transformed their business with RetailPulse.
+            </p>
+          </div>
+          <div className="grid md:grid-cols-3 gap-8">
+            {TESTIMONIALS.map(t => (
+              <div key={t.name} className="bg-muted/40 rounded-2xl p-8 border border-border flex flex-col gap-4">
+                <StarRating count={t.stars} />
+                <p className="text-muted-foreground leading-relaxed flex-1">"{t.body}"</p>
+                <div>
+                  <div className="font-semibold">{t.name}</div>
+                  <div className="text-sm text-muted-foreground">{t.role}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ Demo ════════════════════════════════════════════════════ */}
+      <section id="demo" className="py-24 bg-muted/30">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
           <h2 className="text-4xl font-bold tracking-tight mb-4">See RetailPulse in action</h2>
           <p className="text-muted-foreground text-lg mb-10">
@@ -379,7 +551,30 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── CTA Banner ──────────────────────────────────────────── */}
+      {/* ══ FAQ ═════════════════════════════════════════════════════ */}
+      <section id="faq" className="py-24">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl font-bold tracking-tight mb-4">Frequently asked questions</h2>
+            <p className="text-muted-foreground text-lg">
+              Everything you need to know before getting started.
+            </p>
+          </div>
+          <div className="bg-background border border-border rounded-2xl px-8">
+            {FAQS.map(faq => (
+              <FaqItem key={faq.q} q={faq.q} a={faq.a} />
+            ))}
+          </div>
+          <p className="text-center text-muted-foreground text-sm mt-8">
+            Still have questions?{" "}
+            <a href="mailto:support@retailpulse.ng" className="text-primary font-medium hover:underline">
+              Email our support team
+            </a>
+          </p>
+        </div>
+      </section>
+
+      {/* ══ CTA Banner ══════════════════════════════════════════════ */}
       <section className="py-20 bg-primary text-primary-foreground">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
           <h2 className="text-4xl font-bold tracking-tight mb-4">Ready to grow your retail business?</h2>
@@ -402,26 +597,144 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Footer ──────────────────────────────────────────────── */}
-      <footer className="border-t border-border py-12">
+      {/* ══ Newsletter ══════════════════════════════════════════════ */}
+      <section className="py-16 border-b border-border bg-muted/20">
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 text-center">
+          <Mail className="w-8 h-8 text-primary mx-auto mb-4" />
+          <h3 className="text-2xl font-bold mb-2">Stay in the loop</h3>
+          <p className="text-muted-foreground mb-6">
+            Get product updates, retail tips, and early access to new features — delivered to your inbox.
+          </p>
+          {subscribed ? (
+            <div className="flex items-center justify-center gap-2 text-emerald-600 font-medium">
+              <CheckCircle2 className="w-5 h-5" />
+              You're subscribed! We'll be in touch soon.
+            </div>
+          ) : (
+            <form
+              className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
+              onSubmit={e => { e.preventDefault(); if (email) setSubscribed(true); }}
+            >
+              <Input
+                type="email"
+                placeholder="Enter your email address"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                className="h-11 flex-1"
+                required
+              />
+              <Button type="submit" className="h-11 px-6 whitespace-nowrap">
+                Subscribe
+              </Button>
+            </form>
+          )}
+          <p className="text-xs text-muted-foreground mt-3">No spam, ever. Unsubscribe at any time.</p>
+        </div>
+      </section>
+
+      {/* ══ Footer ══════════════════════════════════════════════════ */}
+      <footer className="bg-background pt-16 pb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-2 font-bold text-lg">
-              <div className="w-7 h-7 bg-primary rounded-md flex items-center justify-center">
-                <BarChart3 className="w-4 h-4 text-primary-foreground" strokeWidth={2.5} />
+
+          {/* Top: brand + columns */}
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-10 pb-12 border-b border-border">
+
+            {/* Brand column */}
+            <div className="col-span-2">
+              <div className="flex items-center gap-2 font-bold text-xl mb-4">
+                <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
+                  <BarChart3 className="w-4 h-4 text-primary-foreground" strokeWidth={2.5} />
+                </div>
+                RetailPulse
               </div>
-              RetailPulse
+              <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+                The all-in-one POS, inventory, and accounting platform for Nigerian retailers.
+                Manage your store smarter — from ₦9,900/month.
+              </p>
+
+              {/* Contact info */}
+              <ul className="space-y-2 text-sm text-muted-foreground mb-6">
+                <li className="flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-primary" />
+                  support@retailpulse.ng
+                </li>
+                <li className="flex items-center gap-2">
+                  <Phone className="w-3.5 h-3.5 text-primary" />
+                  +234 800 000 0000
+                </li>
+                <li className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-primary mt-0.5" />
+                  123 Admiralty Way, Lekki Phase 1, Lagos, Nigeria
+                </li>
+              </ul>
+
+              {/* Social icons */}
+              <div className="flex items-center gap-3">
+                {[
+                  { icon: Twitter, label: "Twitter / X" },
+                  { icon: Facebook, label: "Facebook" },
+                  { icon: Instagram, label: "Instagram" },
+                  { icon: Linkedin, label: "LinkedIn" },
+                  { icon: MessageCircle, label: "WhatsApp" },
+                ].map(s => (
+                  <a
+                    key={s.label}
+                    href="#"
+                    aria-label={s.label}
+                    className="w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-primary hover:text-primary-foreground transition-colors text-muted-foreground"
+                  >
+                    <s.icon className="w-4 h-4" />
+                  </a>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-6 text-sm text-muted-foreground">
-              <button onClick={() => scrollTo("features")} className="hover:text-foreground transition-colors">Features</button>
-              <button onClick={() => scrollTo("pricing")} className="hover:text-foreground transition-colors">Pricing</button>
-              <button onClick={() => scrollTo("demo")} className="hover:text-foreground transition-colors">Demo</button>
-              <Link href={`${BASE}/login`} className="hover:text-foreground transition-colors">Sign In</Link>
+
+            {/* Link columns */}
+            {Object.entries(FOOTER_LINKS).map(([heading, links]) => (
+              <div key={heading}>
+                <h4 className="font-semibold text-sm mb-4">{heading}</h4>
+                <ul className="space-y-2.5">
+                  {links.map(link => (
+                    <li key={link.label}>
+                      {"action" in link ? (
+                        <button
+                          onClick={() => scrollTo(link.action)}
+                          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {link.label}
+                        </button>
+                      ) : (
+                        <a href={link.href} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                          {link.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {/* Bottom bar */}
+          <div className="py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-sm text-muted-foreground">
+              © 2026 RetailPulse Technologies Ltd. All rights reserved. RC 1234567. Made with ❤️ in Nigeria 🇳🇬
+            </p>
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-muted-foreground">Payments secured by</span>
+              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted rounded-md">
+                <Shield className="w-3.5 h-3.5 text-emerald-500" />
+                <span className="text-xs font-semibold">Paystack</span>
+              </div>
+              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted rounded-md">
+                <Shield className="w-3.5 h-3.5 text-blue-500" />
+                <span className="text-xs font-semibold">SSL Secured</span>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">© 2026 RetailPulse. Built for Nigerian retailers.</p>
           </div>
         </div>
       </footer>
+
     </div>
   );
 }
