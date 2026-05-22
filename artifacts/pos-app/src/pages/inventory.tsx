@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 
@@ -289,6 +289,28 @@ export default function Inventory() {
     }
   };
 
+  const handleExport = () => {
+    if (!products || products.length === 0) return;
+    const rows = products.map(p => ({
+      Name: p.name,
+      SKU: p.sku,
+      Category: p.categoryName ?? "",
+      "Selling Price (₦)": p.price,
+      "Cost Price (₦)": p.costPrice,
+      Stock: p.stock,
+      "Reorder Level": p.reorderLevel,
+      Unit: p.unit ?? "",
+      Description: p.description ?? "",
+      "Date Added": format(new Date(p.createdAt), "dd/MM/yyyy"),
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [22, 14, 16, 18, 16, 8, 14, 10, 30, 14].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Products");
+    const storeName = store?.name ? store.name.replace(/\s+/g, "_") : "store";
+    XLSX.writeFile(wb, `${storeName}_products_${format(new Date(), "yyyy-MM-dd")}.xlsx`);
+  };
+
   const ProductForm = ({ isEdit }: { isEdit: boolean }) => (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -351,6 +373,9 @@ export default function Inventory() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={handleExport} disabled={!products || products.length === 0} className="gap-2">
+            <Download className="w-4 h-4" /> Export Excel
+          </Button>
           <Button variant="outline" onClick={() => setIsImportOpen(true)} className="gap-2">
             <FileSpreadsheet className="w-4 h-4" /> Import CSV/Excel
           </Button>
