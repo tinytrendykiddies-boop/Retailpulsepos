@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Settings as SettingsIcon } from "lucide-react";
 import {
   LayoutDashboard,
   Package,
@@ -493,6 +494,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </>
               )}
               <DropdownMenuSeparator />
+              <Link href="/settings">
+                <DropdownMenuItem>
+                  <SettingsIcon className="w-4 h-4 mr-2" />
+                  Settings
+                </DropdownMenuItem>
+              </Link>
               <Link href="/subscribe">
                 <DropdownMenuItem>
                   <CreditCardIcon className="w-4 h-4 mr-2" />

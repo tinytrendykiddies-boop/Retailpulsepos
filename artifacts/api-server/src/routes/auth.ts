@@ -157,6 +157,50 @@ router.patch("/business-type", requireAuth, async (req, res) => {
   return res.json({ businessType: updated.businessType });
 });
 
+// PATCH /api/auth/profile
+router.patch("/profile", requireAuth, async (req, res) => {
+  const { name, currentPassword, newPassword } = req.body;
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.userId));
+  if (!user) return res.status(404).json({ error: "User not found" });
+
+  const updates: Partial<{ name: string; passwordHash: string }> = {};
+
+  if (name && typeof name === "string" && name.trim()) {
+    updates.name = name.trim();
+  }
+
+  if (currentPassword && newPassword) {
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return res.status(400).json({ error: "New password must be at least 8 characters" });
+    }
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) return res.status(400).json({ error: "Current password is incorrect" });
+    updates.passwordHash = await bcrypt.hash(newPassword, 12);
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+
+  const [updated] = await db.update(usersTable)
+    .set(updates)
+    .where(eq(usersTable.id, req.user!.userId))
+    .returning();
+
+  const newToken = signToken({
+    userId: updated.id,
+    storeId: updated.storeId,
+    role: updated.role,
+    email: updated.email,
+    name: updated.name,
+    businessType: updated.businessType ?? undefined,
+  });
+  setTokenCookie(res, newToken);
+
+  return res.json({ user: { id: updated.id, name: updated.name, email: updated.email, role: updated.role } });
+});
+
 // GET /api/auth/store-users
 router.get("/store-users", requireAuth, async (req, res) => {
   const users = await db.select().from(usersTable).where(eq(usersTable.storeId, req.user!.storeId));

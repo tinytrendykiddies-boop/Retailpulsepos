@@ -31,6 +31,7 @@ import Expenses from "@/pages/expenses";
 import Returns from "@/pages/returns";
 import Reports from "@/pages/reports";
 import Admin from "@/pages/admin";
+import Settings from "@/pages/settings";
 import Attendance from "@/pages/attendance";
 import Checklists from "@/pages/checklists";
 import Addons from "@/pages/addons";
@@ -44,6 +45,7 @@ import FashionDashboard from "@/pages/dashboards/fashion";
 import FoodDashboard from "@/pages/dashboards/food";
 import ReadyToWearDashboard from "@/pages/dashboards/ready-to-wear";
 import SalonDashboard from "@/pages/dashboards/salon";
+import { OnboardingChecklist } from "@/components/onboarding-checklist";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -60,14 +62,21 @@ function LoadingScreen() {
 
 function SmartDashboard() {
   const { user } = useAuth();
+  let content: React.ReactNode;
   switch (user?.businessType) {
-    case "supermarket": return <SupermarketDashboard />;
-    case "fashion":     return <FashionDashboard />;
-    case "food":        return <FoodDashboard />;
-    case "ready_to_wear": return <ReadyToWearDashboard />;
-    case "salon":       return <SalonDashboard />;
-    default:            return <Dashboard />;
+    case "supermarket": content = <SupermarketDashboard />; break;
+    case "fashion":     content = <FashionDashboard />; break;
+    case "food":        content = <FoodDashboard />; break;
+    case "ready_to_wear": content = <ReadyToWearDashboard />; break;
+    case "salon":       content = <SalonDashboard />; break;
+    default:            content = <Dashboard />; break;
   }
+  return (
+    <>
+      <OnboardingChecklist />
+      {content}
+    </>
+  );
 }
 
 function AppRoutes() {
@@ -142,6 +151,7 @@ function AppRoutes() {
 
         {/* Admin */}
         <Route path="/admin" component={Admin} />
+        <Route path="/settings" component={Settings} />
         <Route path="/subscribe" component={Subscribe} />
 
         <Route component={NotFound} />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useListSales, useGetSale, getListSalesQueryKey } from "@workspace/api-client-react";
+import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -7,17 +8,90 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Receipt } from "lucide-react";
+import { Loader2, PlusCircle, Receipt, Printer } from "lucide-react";
 import { format } from "date-fns";
 
 function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => void }) {
   const { data: sale, isLoading } = useGetSale(saleId, { query: { enabled: !!saleId, queryKey: ["sale", saleId] } });
+  const { store } = useAuth();
+
+  const printReceipt = () => {
+    if (!sale) return;
+    const storeName = store?.name ?? "RetailPulse";
+    const w = window.open("", "_blank", "width=420,height=650");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Receipt ${sale.receiptNumber}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Courier New', monospace; font-size: 13px; background: #fff; color: #000; max-width: 320px; margin: 0 auto; padding: 24px 16px; }
+    .center { text-align: center; }
+    .store-name { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; }
+    .receipt-no { font-size: 11px; color: #666; margin-bottom: 4px; }
+    .date { font-size: 11px; color: #555; }
+    .divider { border: none; border-top: 1px dashed #999; margin: 10px 0; }
+    .items { margin: 8px 0; }
+    .item { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .item-name { flex: 1; padding-right: 8px; }
+    .summary { margin-top: 4px; }
+    .summary-row { display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 12px; }
+    .total-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 15px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #000; }
+    .payment { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #444; }
+    .footer { text-align: center; margin-top: 16px; font-size: 11px; color: #777; }
+    .staff { text-align: right; font-size: 11px; color: #666; margin-bottom: 4px; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="center">
+    <div class="store-name">${storeName.toUpperCase()}</div>
+    <div class="receipt-no">Receipt #${sale.receiptNumber}</div>
+    <div class="date">${format(new Date(sale.createdAt), "MMM d, yyyy  h:mm a")}</div>
+    ${sale.staffName ? `<div class="date">Served by: ${sale.staffName}</div>` : ""}
+  </div>
+  <hr class="divider" />
+  <div class="items">
+    ${(sale.items ?? []).map(item => `
+      <div class="item">
+        <span class="item-name">${item.productName} x${item.quantity}</span>
+        <span>&#x20A6;${Number(item.total).toFixed(2)}</span>
+      </div>
+    `).join("")}
+  </div>
+  <hr class="divider" />
+  <div class="summary">
+    ${(sale.discount ?? 0) > 0 ? `<div class="summary-row"><span>Discount</span><span>-&#x20A6;${Number(sale.discount ?? 0).toFixed(2)}</span></div>` : ""}
+    ${(sale.tax ?? 0) > 0 ? `<div class="summary-row"><span>Tax</span><span>+&#x20A6;${Number(sale.tax ?? 0).toFixed(2)}</span></div>` : ""}
+    <div class="total-row"><span>TOTAL</span><span>&#x20A6;${Number(sale.totalAmount).toFixed(2)}</span></div>
+  </div>
+  <div class="payment"><span>Payment Method</span><span style="text-transform:capitalize;">${sale.paymentMethod}</span></div>
+  <hr class="divider" />
+  <div class="footer">Thank you for your patronage!<br />Powered by RetailPulse</div>
+  <br />
+  <div class="no-print" style="text-align:center;margin-top:12px;">
+    <button onclick="window.print();window.close();" style="padding:8px 20px;background:#000;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;">🖨 Print Receipt</button>
+  </div>
+</body>
+</html>`);
+    w.document.close();
+    setTimeout(() => w.print(), 600);
+  };
 
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Receipt {sale?.receiptNumber}</DialogTitle>
+          <div className="flex items-center justify-between">
+            <DialogTitle>Receipt {sale?.receiptNumber}</DialogTitle>
+            {sale && (
+              <Button size="sm" variant="outline" className="gap-2 mr-8" onClick={printReceipt}>
+                <Printer className="w-4 h-4" /> Print
+              </Button>
+            )}
+          </div>
         </DialogHeader>
         {isLoading ? (
           <div className="flex items-center justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
@@ -32,22 +106,22 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
               {sale.items?.map((item, i) => (
                 <div key={i} className="flex justify-between text-sm">
                   <span>{item.productName} x{item.quantity}</span>
-                  <span>₦{item.total.toFixed(2)}</span>
+                  <span>₦{Number(item.total).toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <Separator />
             <div className="space-y-1 text-sm">
-              {(sale.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span>-₦{(sale.discount ?? 0).toFixed(2)}</span></div>}
-              {(sale.tax ?? 0) > 0 && <div className="flex justify-between"><span>Tax</span><span>+₦{(sale.tax ?? 0).toFixed(2)}</span></div>}
+              {(sale.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span>-₦{Number(sale.discount ?? 0).toFixed(2)}</span></div>}
+              {(sale.tax ?? 0) > 0 && <div className="flex justify-between"><span>Tax</span><span>+₦{Number(sale.tax ?? 0).toFixed(2)}</span></div>}
               <div className="flex justify-between font-bold text-base pt-1">
                 <span>Total</span>
-                <span>₦{sale.totalAmount.toFixed(2)}</span>
+                <span>₦{Number(sale.totalAmount).toFixed(2)}</span>
               </div>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Payment</span>
-              <Badge variant="secondary">{sale.paymentMethod}</Badge>
+              <Badge variant="secondary" className="capitalize">{sale.paymentMethod}</Badge>
             </div>
           </div>
         ) : null}
