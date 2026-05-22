@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+const LOGO = `${import.meta.env.BASE_URL}logo.png`;
 
 // ─── Data ──────────────────────────────────────────────────────────────────
 
@@ -275,9 +276,7 @@ export default function Landing() {
       <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2 font-bold text-xl">
-            <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-              <BarChart3 className="w-4 h-4 text-primary-foreground" strokeWidth={2.5} />
-            </div>
+            <img src={LOGO} alt="RetailPulse" className="w-8 h-8 rounded-md object-cover" />
             <span>RetailPulse</span>
           </div>
 
@@ -642,9 +641,7 @@ export default function Landing() {
             {/* Brand column */}
             <div className="col-span-2">
               <div className="flex items-center gap-2 font-bold text-xl mb-4">
-                <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-                  <BarChart3 className="w-4 h-4 text-primary-foreground" strokeWidth={2.5} />
-                </div>
+                <img src={LOGO} alt="RetailPulse" className="w-8 h-8 rounded-md object-cover" />
                 RetailPulse
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mb-5">
