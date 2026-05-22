@@ -18,7 +18,12 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
   const printReceipt = () => {
     if (!sale) return;
     const storeName = store?.name ?? "RetailPulse";
-    const w = window.open("", "_blank", "width=420,height=650");
+    const address = store?.address ?? "";
+    const phone = store?.phone ?? "";
+    const footer = store?.receiptFooter ?? "Thank you for your patronage!";
+    const logoUrl = store?.logoUrl ? `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/storage${store.logoUrl}` : "";
+
+    const w = window.open("", "_blank", "width=420,height=700");
     if (!w) return;
     w.document.write(`<!DOCTYPE html>
 <html>
@@ -29,7 +34,9 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Courier New', monospace; font-size: 13px; background: #fff; color: #000; max-width: 320px; margin: 0 auto; padding: 24px 16px; }
     .center { text-align: center; }
-    .store-name { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; }
+    .logo { max-width: 80px; max-height: 80px; object-fit: contain; margin: 0 auto 8px; display: block; }
+    .store-name { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 2px; }
+    .store-detail { font-size: 11px; color: #555; margin-bottom: 2px; }
     .receipt-no { font-size: 11px; color: #666; margin-bottom: 4px; }
     .date { font-size: 11px; color: #555; }
     .divider { border: none; border-top: 1px dashed #999; margin: 10px 0; }
@@ -41,14 +48,16 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
     .total-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 15px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #000; }
     .payment { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #444; }
     .footer { text-align: center; margin-top: 16px; font-size: 11px; color: #777; }
-    .staff { text-align: right; font-size: 11px; color: #666; margin-bottom: 4px; }
     @media print { .no-print { display: none !important; } }
   </style>
 </head>
 <body>
   <div class="center">
+    ${logoUrl ? `<img src="${logoUrl}" class="logo" alt="logo" crossorigin="anonymous" />` : ""}
     <div class="store-name">${storeName.toUpperCase()}</div>
-    <div class="receipt-no">Receipt #${sale.receiptNumber}</div>
+    ${address ? `<div class="store-detail">${address.replace(/\n/g, ", ")}</div>` : ""}
+    ${phone ? `<div class="store-detail">Tel: ${phone}</div>` : ""}
+    <div class="receipt-no" style="margin-top:6px;">Receipt #${sale.receiptNumber}</div>
     <div class="date">${format(new Date(sale.createdAt), "MMM d, yyyy  h:mm a")}</div>
     ${sale.staffName ? `<div class="date">Served by: ${sale.staffName}</div>` : ""}
   </div>
@@ -69,7 +78,7 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
   </div>
   <div class="payment"><span>Payment Method</span><span style="text-transform:capitalize;">${sale.paymentMethod}</span></div>
   <hr class="divider" />
-  <div class="footer">Thank you for your patronage!<br />Powered by RetailPulse</div>
+  <div class="footer">${footer}<br />Powered by RetailPulse</div>
   <br />
   <div class="no-print" style="text-align:center;margin-top:12px;">
     <button onclick="window.print();window.close();" style="padding:8px 20px;background:#000;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;">🖨 Print Receipt</button>

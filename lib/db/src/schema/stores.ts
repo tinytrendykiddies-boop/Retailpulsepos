@@ -11,6 +11,11 @@ export const storesTable = pgTable("stores", {
   paystackSubscriptionCode: text("paystack_subscription_code"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  // Branding / receipt fields
+  address: text("address"),
+  phone: text("phone"),
+  logoUrl: text("logo_url"),
+  receiptFooter: text("receipt_footer"),
 });
 
 export type Store = typeof storesTable.$inferSelect;

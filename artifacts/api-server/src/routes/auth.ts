@@ -130,7 +130,44 @@ router.get("/me", requireAuth, async (req, res) => {
       subscriptionStatus: store.subscriptionStatus,
       trialEndsAt: store.trialEndsAt.toISOString(),
       isActive: store.isActive,
+      address: store.address ?? null,
+      phone: store.phone ?? null,
+      logoUrl: store.logoUrl ?? null,
+      receiptFooter: store.receiptFooter ?? null,
     },
+  });
+});
+
+// PATCH /api/auth/store — update store branding & details (admin only)
+router.patch("/store", requireAuth, async (req, res) => {
+  if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
+    return res.status(403).json({ error: "Admin only" });
+  }
+  const { name, address, phone, logoUrl, receiptFooter } = req.body;
+  const updates: Partial<{ name: string; address: string; phone: string; logoUrl: string; receiptFooter: string }> = {};
+
+  if (name && typeof name === "string" && name.trim()) updates.name = name.trim();
+  if (typeof address === "string") updates.address = address.trim();
+  if (typeof phone === "string") updates.phone = phone.trim();
+  if (typeof logoUrl === "string") updates.logoUrl = logoUrl;
+  if (typeof receiptFooter === "string") updates.receiptFooter = receiptFooter.trim();
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+
+  const [updated] = await db.update(storesTable)
+    .set(updates)
+    .where(eq(storesTable.id, req.user!.storeId))
+    .returning();
+
+  return res.json({
+    id: updated.id,
+    name: updated.name,
+    address: updated.address ?? null,
+    phone: updated.phone ?? null,
+    logoUrl: updated.logoUrl ?? null,
+    receiptFooter: updated.receiptFooter ?? null,
   });
 });
 

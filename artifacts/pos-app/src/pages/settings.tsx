@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,8 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, User, Lock, Building2, CheckCircle } from "lucide-react";
+import { Loader2, User, Lock, Building2, CheckCircle, Store, Upload, ImageIcon } from "lucide-react";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LIST, type BusinessType } from "@/lib/business-types";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -32,6 +33,16 @@ export default function Settings() {
   const [passwordLoading, setPasswordLoading] = useState(false);
 
   const [btLoading, setBtLoading] = useState<string | null>(null);
+
+  // Store branding state
+  const [storeName, setStoreName] = useState(store?.name ?? "");
+  const [storeAddress, setStoreAddress] = useState(store?.address ?? "");
+  const [storePhone, setStorePhone] = useState(store?.phone ?? "");
+  const [receiptFooter, setReceiptFooter] = useState(store?.receiptFooter ?? "");
+  const [brandingLoading, setBrandingLoading] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const handleSaveName = async () => {
     if (!profileName.trim()) return;
@@ -80,6 +91,60 @@ export default function Settings() {
       toast({ title: "Error", description: "Network error. Please try again.", variant: "destructive" });
     } finally {
       setPasswordLoading(false);
+    }
+  };
+
+  const handleLogoUpload = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Error", description: "Please select an image file.", variant: "destructive" }); return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ title: "Error", description: "Image must be under 2MB.", variant: "destructive" }); return;
+    }
+    setLogoUploading(true);
+    try {
+      const urlRes = await fetch(`${BASE}/api/storage/uploads/request-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      const { uploadURL, objectPath } = await urlRes.json();
+      await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      const saveRes = await fetch(`${BASE}/api/auth/store`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ logoUrl: objectPath }),
+      });
+      if (!saveRes.ok) throw new Error("Failed to save logo");
+      setLogoPreview(URL.createObjectURL(file));
+      await refetch();
+      toast({ title: "Logo updated", description: "Your store logo has been saved." });
+    } catch {
+      toast({ title: "Error", description: "Failed to upload logo. Please try again.", variant: "destructive" });
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const handleSaveBranding = async () => {
+    setBrandingLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/auth/store`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: storeName, address: storeAddress, phone: storePhone, receiptFooter }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast({ title: "Error", description: data.error, variant: "destructive" }); return; }
+      await refetch();
+      toast({ title: "Store details saved", description: "Your store info will now appear on receipts." });
+    } catch {
+      toast({ title: "Error", description: "Network error. Please try again.", variant: "destructive" });
+    } finally {
+      setBrandingLoading(false);
     }
   };
 
@@ -228,6 +293,106 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Store Branding */}
+      {(user?.role === "admin" || user?.role === "superadmin") && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Store className="w-4 h-4" /> Store Details & Branding
+            </CardTitle>
+            <CardDescription>
+              Your logo, address and contact info will appear on printed receipts and invoices
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {/* Logo */}
+            <div className="space-y-2">
+              <Label>Store Logo</Label>
+              <div className="flex items-center gap-4">
+                <div
+                  className="w-20 h-20 rounded-xl border-2 border-dashed border-border flex items-center justify-center bg-muted/40 cursor-pointer hover:border-primary/50 transition-colors overflow-hidden flex-shrink-0"
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  {logoPreview || store?.logoUrl ? (
+                    <img
+                      src={logoPreview ?? `${BASE}/api/storage${store?.logoUrl}`}
+                      alt="Store logo"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <ImageIcon className="w-8 h-8 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    disabled={logoUploading}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    {logoUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                    {logoUploading ? "Uploading…" : "Upload Logo"}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">PNG, JPG or SVG · max 2 MB</p>
+                </div>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f); e.target.value = ""; }}
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Store name + phone */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Store Name</Label>
+                <Input value={storeName} onChange={e => setStoreName(e.target.value)} placeholder="Your store name" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Phone Number</Label>
+                <Input value={storePhone} onChange={e => setStorePhone(e.target.value)} placeholder="+234 800 000 0000" />
+              </div>
+            </div>
+
+            {/* Address */}
+            <div className="space-y-1.5">
+              <Label>Store Address</Label>
+              <Textarea
+                value={storeAddress}
+                onChange={e => setStoreAddress(e.target.value)}
+                placeholder="12 Market Street, Ikeja, Lagos"
+                rows={2}
+                className="resize-none"
+              />
+            </div>
+
+            {/* Receipt footer */}
+            <div className="space-y-1.5">
+              <Label>Receipt Footer Message</Label>
+              <Input
+                value={receiptFooter}
+                onChange={e => setReceiptFooter(e.target.value)}
+                placeholder="Thank you for shopping with us!"
+              />
+              <p className="text-xs text-muted-foreground">Shown at the bottom of every printed receipt</p>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button onClick={handleSaveBranding} disabled={brandingLoading} className="gap-2">
+                {brandingLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                Save Store Details
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Store info */}
       <Card>

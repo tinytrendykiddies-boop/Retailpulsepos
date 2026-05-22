@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import authRouter from "./auth";
+import storageRouter from "./storage";
 import subscriptionsRouter from "./subscriptions";
 import adminRouter from "./admin";
 import categoriesRouter from "./categories";
@@ -25,6 +26,7 @@ const router: IRouter = Router();
 router.use(healthRouter);
 router.use("/auth", authRouter);
 router.use("/subscriptions", subscriptionsRouter);
+router.use(requireAuth, storageRouter);
 
 // Admin routes (auth only)
 router.use("/admin", adminRouter);

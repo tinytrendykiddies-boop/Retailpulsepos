@@ -15,6 +15,10 @@ export interface AuthStore {
   subscriptionStatus: string;
   trialEndsAt: string;
   isActive: boolean;
+  address?: string | null;
+  phone?: string | null;
+  logoUrl?: string | null;
+  receiptFooter?: string | null;
 }
 
 interface AuthState {
