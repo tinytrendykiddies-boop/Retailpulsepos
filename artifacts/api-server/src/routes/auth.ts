@@ -1,9 +1,10 @@
 import { Router, Response } from "express";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { db, usersTable, storesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and, gt } from "drizzle-orm";
 import { signToken, requireAuth } from "../middleware/auth";
-import { sendWelcomeEmail, sendStaffInviteEmail } from "../lib/email";
+import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail } from "../lib/email";
 
 const router = Router();
 
@@ -105,6 +106,73 @@ router.post("/login", async (req, res) => {
     user: { id: user.id, name: user.name, email: user.email, role: user.role, businessType: user.businessType },
     store: { id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString() },
   });
+});
+
+// POST /api/auth/forgot-password
+router.post("/forgot-password", async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: "Email is required" });
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
+  // Always respond with success to prevent email enumeration
+  if (!user || !user.isActive) {
+    return res.json({ message: "If that email is registered, a reset link has been sent." });
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await db.update(usersTable)
+    .set({ resetToken: token, resetTokenExpiresAt: expiresAt })
+    .where(eq(usersTable.id, user.id));
+
+  const appUrl = process.env.APP_URL || "https://retailpulsepos.com";
+  const resetLink = `${appUrl}/reset-password?token=${token}`;
+
+  const sent = await sendPasswordResetEmail({ name: user.name, email: user.email, resetLink });
+
+  if (!sent) {
+    req.log.warn({ userId: user.id }, "SMTP not configured — password reset link generated but not sent");
+    // In dev / no-SMTP mode, return the link so it can still be used
+    if (process.env.NODE_ENV !== "production") {
+      return res.json({ message: "SMTP not configured. Use this link to reset:", resetLink });
+    }
+  }
+
+  return res.json({ message: "If that email is registered, a reset link has been sent." });
+});
+
+// GET /api/auth/verify-reset-token
+router.get("/verify-reset-token", async (req, res) => {
+  const token = req.query.token as string;
+  if (!token) return res.status(400).json({ error: "Token required" });
+
+  const [user] = await db.select().from(usersTable).where(
+    and(eq(usersTable.resetToken, token), gt(usersTable.resetTokenExpiresAt, new Date()))
+  );
+  if (!user) return res.status(400).json({ error: "Invalid or expired token" });
+  return res.json({ valid: true });
+});
+
+// POST /api/auth/reset-password
+router.post("/reset-password", async (req, res) => {
+  const { token, password } = req.body;
+  if (!token || !password) return res.status(400).json({ error: "Token and password are required" });
+  if (typeof password !== "string" || password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+
+  const [user] = await db.select().from(usersTable).where(
+    and(eq(usersTable.resetToken, token), gt(usersTable.resetTokenExpiresAt, new Date()))
+  );
+  if (!user) return res.status(400).json({ error: "Invalid or expired reset link" });
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  await db.update(usersTable)
+    .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
+    .where(eq(usersTable.id, user.id));
+
+  return res.json({ message: "Password reset successfully" });
 });
 
 // POST /api/auth/logout

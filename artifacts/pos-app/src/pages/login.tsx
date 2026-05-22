@@ -95,6 +95,11 @@ export default function Login() {
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                   Sign In
                 </Button>
+                <div className="text-center">
+                  <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary">
+                    Forgot your password?
+                  </Link>
+                </div>
               </form>
             </CardContent>
           </Card>

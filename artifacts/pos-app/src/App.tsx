@@ -38,6 +38,8 @@ import Addons from "@/pages/addons";
 import Login from "@/pages/login";
 import BusinessLogin from "@/pages/business-login";
 import Signup from "@/pages/signup";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
 import Subscribe from "@/pages/subscribe";
 import Landing from "@/pages/landing";
 import SupermarketDashboard from "@/pages/dashboards/supermarket";
@@ -93,6 +95,8 @@ function AppRoutes() {
         <Route path="/login" component={Login} />
         <Route path="/login/:type" component={BusinessLogin} />
         <Route path="/signup" component={Signup} />
+        <Route path="/forgot-password" component={ForgotPassword} />
+        <Route path="/reset-password" component={ResetPassword} />
         <Route component={() => <Redirect to="/" />} />
       </Switch>
     );

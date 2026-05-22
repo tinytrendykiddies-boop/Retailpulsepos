@@ -59,6 +59,39 @@ export async function sendWelcomeEmail({
   }
 }
 
+export async function sendPasswordResetEmail({
+  name, email, resetLink,
+}: { name: string; email: string; resetLink: string }) {
+  const t = getTransporter();
+  if (!t) return false;
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `Reset your RetailPulse password`,
+      html: baseTemplate(`
+        <div class="header">
+          <h1>🔐 RetailPulse</h1>
+          <p>Password Reset Request</p>
+        </div>
+        <div class="body">
+          <h2>Hi ${name},</h2>
+          <p>We received a request to reset the password for your RetailPulse account. Click the button below to choose a new password:</p>
+          <a href="${resetLink}" class="btn">Reset My Password</a>
+          <p style="margin-top:20px;font-size:13px;color:#6b7280">This link expires in <strong>1 hour</strong>. If you didn't request a password reset, you can safely ignore this email — your password won't change.</p>
+          <div class="cred" style="margin-top:16px">
+            <div class="cred-row"><span class="cred-label">Account</span><span class="cred-val">${email}</span></div>
+          </div>
+        </div>
+      `),
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send password reset email:", err);
+    return false;
+  }
+}
+
 export async function sendStaffInviteEmail({
   name, email, storeName, inviterName, tempPassword,
 }: { name: string; email: string; storeName: string; inviterName: string; tempPassword: string }) {
