@@ -37,6 +37,7 @@ import Addons from "@/pages/addons";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Subscribe from "@/pages/subscribe";
+import Landing from "@/pages/landing";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -59,9 +60,10 @@ function AppRoutes() {
   if (!isAuthenticated) {
     return (
       <Switch>
+        <Route path="/" component={Landing} />
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Signup} />
-        <Route component={() => <Redirect to="/login" />} />
+        <Route component={() => <Redirect to="/" />} />
       </Switch>
     );
   }
