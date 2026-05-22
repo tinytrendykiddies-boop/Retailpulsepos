@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>POS SaaS Navigation</title>
+  <style>
+    /* Basic nav styling */
+    nav {
+      background: #2575fc;
+      padding: 10px;
+      font-family: 'Poppins', sans-serif;
+    }
+    nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+    }
+    nav ul li {
+      position: relative;
+      margin-right: 20px;
+    }
+    nav a {
+      color: #fff;
+      text-decoration: none;
+      padding: 8px 12px;
+      display: block;
+    }
+    nav ul li:hover > a {
+      background: #6a11cb;
+      border-radius: 4px;
+    }
+
+    /* Dropdown styling */
+    nav ul ul {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background: #6a11cb;
+      padding: 10px;
+      border-radius: 4px;
+      min-width: 180px;
+    }
+    nav ul li:hover > ul {
+      display: block;
+    }
+    nav ul ul li {
+      margin: 0;
+    }
+    nav ul ul a {
+      padding: 6px 10px;
+    }
+    nav ul ul a:hover {
+      background: #ff6a00;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <ul>
+      <li><a href="#">Dashboard</a></li>
+      <li>
+        <a href="#">People 👥</a>
+        <ul>
+          <li><a href="#">Staff</a>
+            <ul>
+              <li><a href="#">Add Staff</a></li>
+              <li><a href="#">Staff List</a></li>
+              <li><a href="#">Clock-in/Clock-out 🔒</a></li>
+              <li><a href="#">Performance Reports 🔒</a></li>
+            </ul>
+          </li>
+          <li><a href="#">Customers</a>
+            <ul>
+              <li><a href="#">Add Customer</a></li>
+              <li><a href="#">Customer List</a></li>
+              <li><a href="#">Loyalty/Discounts 🔒</a></li>
+              <li><a href="#">Customer Reports 🔒</a></li>
+            </ul>
+          </li>
+          <li><a href="#">Suppliers</a>
+            <ul>
+              <li><a href="#">Add Supplier</a></li>
+              <li><a href="#">Supplier List</a></li>
+              <li><a href="#">Payments 🔒</a></li>
+              <li><a href="#">Performance Reports 🔒</a></li>
+            </ul>
+          </li>
+        </ul>
+      </li>
+      <li><a href="#">Inventory</a></li>
+      <li><a href="#">Sales</a></li>
+      <li><a href="#">Reports</a></li>
+    </ul>
+  </nav>
+
+</body>
+</html>

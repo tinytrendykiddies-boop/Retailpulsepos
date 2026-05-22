@@ -11,3 +11,4 @@ export * from "./users";
 export * from "./subscriptions";
 export * from "./attendance";
 export * from "./checklists";
+export * from "./payments";
