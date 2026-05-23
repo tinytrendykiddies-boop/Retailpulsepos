@@ -314,44 +314,49 @@ router.get("/store-users", requireAuth, async (req, res) => {
 
 // POST /api/auth/invite
 router.post("/invite", requireAuth, async (req, res) => {
-  if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
-    return res.status(403).json({ error: "Admin only" });
+  try {
+    if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
+      return res.status(403).json({ error: "Only admins can invite staff members" });
+    }
+    const { name, email, role } = req.body;
+    if (!name || !email) return res.status(400).json({ error: "Name and email required" });
+
+    const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
+    if (existing.length > 0) return res.status(409).json({ error: "This email is already registered. Ask them to log in instead." });
+
+    const [store] = await db.select().from(storesTable).where(eq(storesTable.id, req.user!.storeId));
+
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    const tempPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+    const [user] = await db.insert(usersTable).values({
+      storeId: req.user!.storeId,
+      name,
+      email: email.toLowerCase(),
+      passwordHash,
+      role: role || "staff",
+    }).returning();
+
+    sendStaffInviteEmail({
+      name,
+      email: email.toLowerCase(),
+      storeName: store?.name || "your store",
+      inviterName: req.user!.name,
+      tempPassword,
+    }).catch(() => {});
+
+    return res.status(201).json({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      tempPassword,
+    });
+  } catch (err: any) {
+    req.log.error({ err }, "invite error");
+    return res.status(500).json({ error: "Could not create invitation. Please try again." });
   }
-  const { name, email, role } = req.body;
-  if (!name || !email) return res.status(400).json({ error: "Name and email required" });
-
-  const existing = await db.select().from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
-  if (existing.length > 0) return res.status(409).json({ error: "Email already in use" });
-
-  const [store] = await db.select().from(storesTable).where(eq(storesTable.id, req.user!.storeId));
-
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  const tempPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-
-  const passwordHash = await bcrypt.hash(tempPassword, 12);
-  const [user] = await db.insert(usersTable).values({
-    storeId: req.user!.storeId,
-    name,
-    email: email.toLowerCase(),
-    passwordHash,
-    role: role || "staff",
-  }).returning();
-
-  sendStaffInviteEmail({
-    name,
-    email: email.toLowerCase(),
-    storeName: store?.name || "your store",
-    inviterName: req.user!.name,
-    tempPassword,
-  }).catch(() => {});
-
-  return res.status(201).json({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    tempPassword,
-  });
 });
 
 export default router;

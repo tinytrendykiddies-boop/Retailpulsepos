@@ -53,10 +53,11 @@ function InviteModal({ onClose }: { onClose: () => void }) {
         credentials: "include",
         body: JSON.stringify(data),
       });
-      const result = await res.json();
-      if (!res.ok) { setError(result.error || "Invite failed"); return; }
+      let result: any = {};
+      try { result = await res.json(); } catch {}
+      if (!res.ok) { setError(result.error || `Something went wrong (${res.status}). Please try again.`); return; }
       setInviteResult(result);
-    } catch { setError("Network error. Please try again."); }
+    } catch { setError("Could not reach the server. Check your connection and try again."); }
     finally { setLoading(false); }
   };
 
