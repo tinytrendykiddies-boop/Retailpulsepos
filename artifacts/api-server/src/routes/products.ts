@@ -140,7 +140,14 @@ router.post("/import", async (req, res) => {
       const resolveNum = (...keys: string[]) => {
         for (const k of keys) {
           const v = p[k];
-          if (v !== undefined && v !== null && v !== "") return Number(v);
+          if (v !== undefined && v !== null && v !== "") {
+            // Strip currency symbols (₦, N, $, £, €), commas, spaces before parsing
+            const cleaned = typeof v === "string"
+              ? v.replace(/[₦$£€]/g, "").replace(/^[A-Za-z]+/, "").replace(/,/g, "").trim()
+              : v;
+            const n = Number(cleaned);
+            if (!isNaN(n)) return n;
+          }
         }
         return 0;
       };
