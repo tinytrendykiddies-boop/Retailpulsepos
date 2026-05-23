@@ -1,9 +1,17 @@
 import { Router } from "express";
 import { db, storesTable, subscriptionsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 import { requireAuth } from "../middleware/auth";
 
 const router = Router();
+
+const ANNUAL_MULTIPLIER = 10;
+
+const PLAN_UPGRADE: Record<string, string> = {
+  basic: "pro",
+  pro: "enterprise",
+  enterprise: "enterprise",
+};
 
 const PLANS = [
   {
@@ -35,9 +43,23 @@ const PLANS = [
   },
 ];
 
+async function countAnnualSubscribers(): Promise<number> {
+  const [result] = await db
+    .select({ count: sql<number>`cast(count(*) as int)` })
+    .from(subscriptionsTable)
+    .where(and(eq(subscriptionsTable.billingCycle, "annual"), eq(subscriptionsTable.status, "active")));
+  return result?.count ?? 0;
+}
+
 // GET /api/subscriptions/plans
-router.get("/plans", (req, res) => {
+router.get("/plans", (_req, res) => {
   return res.json(PLANS.map(p => ({ ...p, paystackPlanCode: undefined })));
+});
+
+// GET /api/subscriptions/annual-promo
+router.get("/annual-promo", async (_req, res) => {
+  const count = await countAnnualSubscribers();
+  return res.json({ total: 100, count, remaining: Math.max(0, 100 - count) });
 });
 
 // GET /api/subscriptions/status
@@ -63,6 +85,7 @@ router.get("/status", requireAuth, async (req, res) => {
     isActive: trialActive || store.subscriptionStatus === "active",
     latestSubscription: latestSub ? {
       plan: latestSub.plan,
+      billingCycle: latestSub.billingCycle,
       status: latestSub.status,
       amount: Number(latestSub.amount),
       startsAt: latestSub.startsAt.toISOString(),
@@ -73,7 +96,7 @@ router.get("/status", requireAuth, async (req, res) => {
 
 // POST /api/subscriptions/initialize - start Paystack payment
 router.post("/initialize", requireAuth, async (req, res) => {
-  const { planId, callbackUrl } = req.body;
+  const { planId, callbackUrl, billingCycle = "monthly" } = req.body;
   if (!planId) return res.status(400).json({ error: "planId required" });
 
   const plan = PLANS.find(p => p.id === planId);
@@ -84,27 +107,35 @@ router.post("/initialize", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Paystack not configured" });
   }
 
-  const [store] = await db.select().from(storesTable).where(eq(storesTable.id, req.user!.storeId));
+  const isAnnual = billingCycle === "annual";
+  const amount = isAnnual ? plan.price * ANNUAL_MULTIPLIER : plan.price;
 
   try {
+    const body: Record<string, unknown> = {
+      email: req.user!.email,
+      amount: amount * 100,
+      currency: "NGN",
+      metadata: {
+        storeId: req.user!.storeId,
+        planId,
+        userId: req.user!.userId,
+        billingCycle,
+      },
+      callback_url: callbackUrl || `${process.env.APP_URL}/subscribe`,
+    };
+
+    // Only attach recurring plan code for monthly subscriptions
+    if (!isAnnual && plan.paystackPlanCode) {
+      body.plan = plan.paystackPlanCode;
+    }
+
     const response = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${PAYSTACK_SECRET}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        email: req.user!.email,
-        amount: plan.price * 100, // Paystack uses kobo
-        currency: "NGN",
-        plan: plan.paystackPlanCode || undefined,
-        metadata: {
-          storeId: req.user!.storeId,
-          planId,
-          userId: req.user!.userId,
-        },
-        callback_url: callbackUrl || `${process.env.APP_URL}/subscription/verify`,
-      }),
+      body: JSON.stringify(body),
     });
 
     const data = await response.json() as any;
@@ -115,7 +146,7 @@ router.post("/initialize", requireAuth, async (req, res) => {
       accessCode: data.data.access_code,
       reference: data.data.reference,
     });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ error: "Failed to initialize payment" });
   }
 });
@@ -136,37 +167,50 @@ router.get("/verify/:reference", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Payment not successful" });
     }
 
-    const { storeId, planId } = data.data.metadata;
+    const { storeId, planId, billingCycle = "monthly" } = data.data.metadata;
     const plan = PLANS.find(p => p.id === planId);
     if (!plan) return res.status(400).json({ error: "Invalid plan in payment metadata" });
 
+    const isAnnual = billingCycle === "annual";
     const startsAt = new Date();
     const endsAt = new Date(startsAt);
-    endsAt.setMonth(endsAt.getMonth() + 1);
+    if (isAnnual) {
+      endsAt.setFullYear(endsAt.getFullYear() + 1);
+    } else {
+      endsAt.setMonth(endsAt.getMonth() + 1);
+    }
 
-    // Record subscription
-    const subRecord: typeof subscriptionsTable.$inferInsert = {
+    // First-100 annual upgrade: if annual + among first 100, bump to next plan
+    let effectivePlan = planId as string;
+    if (isAnnual) {
+      const annualCount = await countAnnualSubscribers();
+      if (annualCount < 100) {
+        effectivePlan = PLAN_UPGRADE[planId] ?? planId;
+      }
+    }
+
+    await db.insert(subscriptionsTable).values({
       storeId: Number(storeId),
-      plan: String(planId),
+      plan: effectivePlan,
+      billingCycle,
       status: "active",
-      amount: String(plan.price),
+      amount: String(isAnnual ? plan.price * ANNUAL_MULTIPLIER : plan.price),
       paystackReference: String(reference),
       paystackSubscriptionCode: data.data.subscription_code ? String(data.data.subscription_code) : null,
       startsAt,
       endsAt,
-    };
-    await db.insert(subscriptionsTable).values(subRecord);
+    });
 
-    // Update store
     await db.update(storesTable).set({
-      plan: planId,
+      plan: effectivePlan,
       subscriptionStatus: "active",
       paystackCustomerCode: (data.data.customer?.customer_code as string | null) || null,
       paystackSubscriptionCode: (data.data.subscription_code as string | null) || null,
     }).where(eq(storesTable.id, Number(storeId)));
 
-    return res.json({ success: true, plan: planId });
-  } catch (err) {
+    const upgraded = effectivePlan !== planId;
+    return res.json({ success: true, plan: effectivePlan, upgraded, originalPlan: planId });
+  } catch {
     return res.status(500).json({ error: "Verification failed" });
   }
 });
@@ -176,7 +220,6 @@ router.post("/webhook", async (req, res) => {
   const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
   if (!PAYSTACK_SECRET) return res.sendStatus(200);
 
-  // Verify webhook signature
   const crypto = await import("crypto");
   const hash = crypto.createHmac("sha512", PAYSTACK_SECRET).update(JSON.stringify(req.body)).digest("hex");
   if (hash !== req.headers["x-paystack-signature"]) return res.sendStatus(400);
@@ -192,22 +235,39 @@ router.post("/webhook", async (req, res) => {
 
   if (event.event === "charge.success" && event.data.metadata?.storeId) {
     const storeId = Number(event.data.metadata.storeId);
-    const planId = event.data.metadata.planId;
+    const planId = event.data.metadata.planId as string;
+    const billingCycle: string = event.data.metadata.billingCycle ?? "monthly";
     const plan = PLANS.find(p => p.id === planId);
+
     if (plan) {
+      const isAnnual = billingCycle === "annual";
       const startsAt = new Date();
       const endsAt = new Date(startsAt);
-      endsAt.setMonth(endsAt.getMonth() + 1);
+      if (isAnnual) {
+        endsAt.setFullYear(endsAt.getFullYear() + 1);
+      } else {
+        endsAt.setMonth(endsAt.getMonth() + 1);
+      }
+
+      let effectivePlan = planId;
+      if (isAnnual) {
+        const annualCount = await countAnnualSubscribers();
+        if (annualCount < 100) {
+          effectivePlan = PLAN_UPGRADE[planId] ?? planId;
+        }
+      }
+
       await db.insert(subscriptionsTable).values({
         storeId,
-        plan: planId,
+        plan: effectivePlan,
+        billingCycle,
         status: "active",
-        amount: String(plan.price),
+        amount: String(isAnnual ? plan.price * ANNUAL_MULTIPLIER : plan.price),
         paystackReference: event.data.reference,
         startsAt,
         endsAt,
       });
-      await db.update(storesTable).set({ plan: planId, subscriptionStatus: "active" }).where(eq(storesTable.id, storeId));
+      await db.update(storesTable).set({ plan: effectivePlan, subscriptionStatus: "active" }).where(eq(storesTable.id, storeId));
     }
   }
 

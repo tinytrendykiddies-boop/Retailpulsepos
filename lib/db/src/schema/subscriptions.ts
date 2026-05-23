@@ -4,6 +4,7 @@ export const subscriptionsTable = pgTable("subscriptions", {
   id: serial("id").primaryKey(),
   storeId: integer("store_id").notNull(),
   plan: text("plan").notNull(),
+  billingCycle: text("billing_cycle").notNull().default("monthly"),
   status: text("status").notNull().default("active"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
   paystackReference: text("paystack_reference"),

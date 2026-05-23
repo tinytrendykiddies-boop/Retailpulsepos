@@ -141,9 +141,15 @@ export interface SaleDetail {
   staffId?: number | null;
   /** @nullable */
   staffName?: string | null;
+  /** @nullable */
+  customerId?: number | null;
   totalAmount: number;
   discount?: number;
   tax?: number;
+  /** @nullable */
+  amountPaid?: number | null;
+  /** @nullable */
+  balance?: number | null;
   paymentMethod: string;
   status: string;
   /** @nullable */

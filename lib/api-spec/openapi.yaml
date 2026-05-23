@@ -1045,12 +1045,18 @@ components:
           type: ["integer", "null"]
         staffName:
           type: ["string", "null"]
+        customerId:
+          type: ["integer", "null"]
         totalAmount:
           type: number
         discount:
           type: number
         tax:
           type: number
+        amountPaid:
+          type: ["number", "null"]
+        balance:
+          type: ["number", "null"]
         paymentMethod:
           type: string
         status:
