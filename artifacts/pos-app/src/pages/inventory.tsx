@@ -161,7 +161,9 @@ function normaliseColumnNames(row: any): any {
       out.name = val;
     else if (["sku", "barcode", "code", "product code", "item code", "ref", "reference"].includes(k))
       out.sku = val;
-    else if (["price", "selling price", "unit price", "sale price", "retail price", "sell price"].includes(k))
+    else if (["price", "selling price", "unit price", "sale price", "retail price", "sell price",
+               "resell price", "resale price", "market price", "sales price", "selling", "sp",
+               "srp", "mrp", "list price", "customer price"].includes(k))
       out.price = val;
     else if (["costprice", "cost price", "cost", "buying price", "purchase price", "buy price", "landing cost"].includes(k))
       out.costPrice = val;
@@ -247,18 +249,32 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   const handleImport = async () => {
     if (!preview.length) return;
     setImporting(true);
+    const CHUNK = 100;
+    const combined = { success: 0, failed: 0, errors: [] as string[] };
     try {
-      const res = await fetch(`${BASE}/api/products/import`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ products: preview }),
-      });
-      const data = await res.json();
-      setResult(data);
-      if (data.success > 0) queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      for (let i = 0; i < preview.length; i += CHUNK) {
+        const chunk = preview.slice(i, i + CHUNK);
+        const res = await fetch(`${BASE}/api/products/import`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ products: chunk }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: `Server error ${res.status}` }));
+          combined.failed += chunk.length;
+          combined.errors.push(err.error ?? `Batch ${Math.floor(i / CHUNK) + 1} failed`);
+          continue;
+        }
+        const data = await res.json();
+        combined.success += data.success ?? 0;
+        combined.failed += data.failed ?? 0;
+        combined.errors.push(...(data.errors ?? []));
+      }
+      setResult(combined);
+      if (combined.success > 0) queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
     } catch {
-      setResult({ success: 0, failed: preview.length, errors: ["Network error"] });
+      setResult({ success: combined.success, failed: preview.length - combined.success, errors: ["Network error — check your connection and try again"] });
     } finally {
       setImporting(false);
     }
