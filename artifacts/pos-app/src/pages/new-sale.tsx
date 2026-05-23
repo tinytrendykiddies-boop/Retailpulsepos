@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useListProducts, useListStaff, useCreateSale, getListSalesQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useListProducts, useListStaff, getListSalesQueryKey } from "@workspace/api-client-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck } from "lucide-react";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type CartItem = {
   productId: number;
@@ -22,15 +24,25 @@ export default function NewSale() {
   const queryClient = useQueryClient();
   const { data: products, isLoading: loadingProducts } = useListProducts();
   const { data: staff } = useListStaff();
-  const createSale = useCreateSale();
+
+  const { data: customers } = useQuery<any[]>({
+    queryKey: ["customers"],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/customers`, { credentials: "include" });
+      return res.json();
+    },
+  });
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [search, setSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [staffId, setStaffId] = useState<string>("");
+  const [customerId, setCustomerId] = useState<string>("");
+  const [depositPaid, setDepositPaid] = useState<string>("");
   const [discount, setDiscount] = useState(0);
   const [tax, setTax] = useState(0);
-  const [completed, setCompleted] = useState<{ receiptNumber: string; total: number } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [completed, setCompleted] = useState<{ receiptNumber: string; total: number; isCredit: boolean; balance: number } | null>(null);
 
   const filteredProducts = products?.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase())
@@ -51,23 +63,37 @@ export default function NewSale() {
 
   const subtotal = cart.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
   const total = subtotal - discount + tax;
+  const isCredit = paymentMethod === "credit";
+  const deposit = isCredit ? (Number(depositPaid) || 0) : total;
+  const balance = isCredit ? total - deposit : 0;
 
-  const handleSubmit = () => {
-    if (cart.length === 0) return;
-    createSale.mutate({
-      data: {
+  const handleSubmit = async () => {
+    if (cart.length === 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      const body: any = {
         items: cart.map(i => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice })),
         paymentMethod,
-        staffId: staffId ? Number(staffId) : undefined,
+        staffId: staffId && staffId !== "none" ? Number(staffId) : undefined,
         discount,
         tax,
-      }
-    }, {
-      onSuccess: (sale) => {
-        queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
-        setCompleted({ receiptNumber: (sale as any).receiptNumber, total: (sale as any).totalAmount });
-      }
-    });
+      };
+      if (customerId && customerId !== "none") body.customerId = Number(customerId);
+      if (isCredit) body.amountPaid = deposit;
+
+      const res = await fetch(`${BASE}/api/sales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const sale = await res.json();
+      if (!res.ok) return;
+      queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
+      setCompleted({ receiptNumber: sale.receiptNumber, total: sale.totalAmount, isCredit, balance: sale.balance ?? 0 });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (completed) {
@@ -81,9 +107,15 @@ export default function NewSale() {
             <p className="text-muted-foreground">Receipt Number</p>
             <p className="text-2xl font-mono font-bold">{completed.receiptNumber}</p>
             <p className="text-3xl font-bold">₦{completed.total.toFixed(2)}</p>
+            {completed.isCredit && completed.balance > 0 && (
+              <div className="bg-orange-50 border border-orange-200 rounded-md p-3 text-sm">
+                <p className="font-semibold text-orange-700">Credit Sale</p>
+                <p className="text-orange-600">Balance owed: ₦{completed.balance.toFixed(2)}</p>
+              </div>
+            )}
             <Separator />
             <div className="flex gap-3">
-              <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); }}>New Sale</Button>
+              <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); setCustomerId(""); setDepositPaid(""); setPaymentMethod("cash"); }}>New Sale</Button>
               <Button variant="outline" className="flex-1" onClick={() => setLocation("/sales")}>View Sales</Button>
             </div>
           </CardContent>
@@ -158,11 +190,11 @@ export default function NewSale() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Discount ($)</label>
+                  <label className="text-xs font-medium text-muted-foreground">Discount (₦)</label>
                   <Input type="number" min="0" step="0.01" value={discount} onChange={e => setDiscount(Number(e.target.value))} className="h-8 text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Tax ($)</label>
+                  <label className="text-xs font-medium text-muted-foreground">Tax (₦)</label>
                   <Input type="number" min="0" step="0.01" value={tax} onChange={e => setTax(Number(e.target.value))} className="h-8 text-sm" />
                 </div>
               </div>
@@ -170,23 +202,60 @@ export default function NewSale() {
 
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>₦{subtotal.toFixed(2)}</span></div>
-              {discount > 0 && <div className="flex justify-between text-muted-foreground"><span>Discount</span><span>-${discount.toFixed(2)}</span></div>}
-              {tax > 0 && <div className="flex justify-between text-muted-foreground"><span>Tax</span><span>+${tax.toFixed(2)}</span></div>}
+              {discount > 0 && <div className="flex justify-between text-muted-foreground"><span>Discount</span><span>-₦{discount.toFixed(2)}</span></div>}
+              {tax > 0 && <div className="flex justify-between text-muted-foreground"><span>Tax</span><span>+₦{tax.toFixed(2)}</span></div>}
               <div className="flex justify-between font-bold text-base border-t pt-1 mt-1"><span>Total</span><span>₦{total.toFixed(2)}</span></div>
+              {isCredit && <div className="flex justify-between text-orange-600 font-medium"><span>Balance owed</span><span>₦{balance.toFixed(2)}</span></div>}
             </div>
 
             <div className="space-y-2">
               <div>
                 <label className="text-xs font-medium text-muted-foreground">Payment Method</label>
-                <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                <Select value={paymentMethod} onValueChange={v => { setPaymentMethod(v); setDepositPaid(""); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cash">Cash</SelectItem>
                     <SelectItem value="card">Card</SelectItem>
                     <SelectItem value="transfer">Bank Transfer</SelectItem>
+                    <SelectItem value="credit">Credit (Pay Later)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
+              {isCredit && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                    <UserCheck className="w-3 h-3" /> Customer <span className="text-destructive">*</span>
+                  </label>
+                  <Select value={customerId} onValueChange={setCustomerId}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select customer" /></SelectTrigger>
+                    <SelectContent>
+                      {customers?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {isCredit && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Deposit received now (₦)</label>
+                  <Input type="number" min="0" max={total} step="0.01" placeholder="0.00" value={depositPaid} onChange={e => setDepositPaid(e.target.value)} className="h-8 text-sm" />
+                </div>
+              )}
+
+              {!isCredit && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Customer (optional)</label>
+                  <Select value={customerId} onValueChange={setCustomerId}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="None" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {customers?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               <div>
                 <label className="text-xs font-medium text-muted-foreground">Cashier (optional)</label>
                 <Select value={staffId} onValueChange={setStaffId}>
@@ -199,10 +268,17 @@ export default function NewSale() {
               </div>
             </div>
 
-            <Button className="w-full" onClick={handleSubmit} disabled={cart.length === 0 || createSale.isPending}>
-              {createSale.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Complete Sale — ${total.toFixed(2)}
+            <Button
+              className="w-full"
+              onClick={handleSubmit}
+              disabled={cart.length === 0 || submitting || (isCredit && !customerId)}
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {isCredit ? `Record Credit Sale — ₦${total.toFixed(2)}` : `Complete Sale — ₦${total.toFixed(2)}`}
             </Button>
+            {isCredit && !customerId && (
+              <p className="text-xs text-center text-muted-foreground">Select a customer to record a credit sale</p>
+            )}
           </CardContent>
         </Card>
       </div>

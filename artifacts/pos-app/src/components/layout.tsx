@@ -155,6 +155,7 @@ const ALL_SECTIONS: NavSection[] = [
         items: [
           { name: "Customer List", href: "/customers", icon: UserCheck },
           { name: "Add Customer", href: "/customers?add=1", icon: UserPlus },
+          { name: "Unpaid Balances", href: "/unpaid", icon: AlertTriangle },
           { name: "Loyalty / Discounts", href: "/people/loyalty", icon: Star, lock: "enterprise" },
           { name: "Customer Reports", href: "/people/customer-reports", icon: BarChart3, lock: "pro" },
         ],

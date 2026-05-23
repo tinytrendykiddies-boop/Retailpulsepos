@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { db, salesTable, saleItemsTable, staffTable, productsTable } from "@workspace/db";
-import { eq, and, gte, lte, SQL } from "drizzle-orm";
+import { db, salesTable, saleItemsTable, staffTable, productsTable, customersTable } from "@workspace/db";
+import { eq, and, gte, lte, isNotNull, SQL, sql } from "drizzle-orm";
 import { CreateSaleBody, GetSaleParams, ListSalesQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -14,10 +14,6 @@ function generateReceiptNumber(): string {
 async function formatSaleDetail(sale: typeof salesTable.$inferSelect) {
   const items = await db.select().from(saleItemsTable).where(eq(saleItemsTable.saleId, sale.id));
   const productIds = [...new Set(items.map(i => i.productId))];
-  const products = productIds.length
-    ? await db.select().from(productsTable).where(eq(productsTable.id, productIds[0]))
-    : [];
-  // batch get all products
   const allProducts = await Promise.all(
     productIds.map(pid => db.select().from(productsTable).where(eq(productsTable.id, pid)))
   );
@@ -29,12 +25,25 @@ async function formatSaleDetail(sale: typeof salesTable.$inferSelect) {
     staffName = staff?.name ?? null;
   }
 
+  let customerName: string | null = null;
+  if (sale.customerId) {
+    const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, sale.customerId));
+    customerName = customer?.name ?? null;
+  }
+
+  const totalAmount = Number(sale.totalAmount);
+  const amountPaid = sale.amountPaid !== null && sale.amountPaid !== undefined ? Number(sale.amountPaid) : null;
+
   return {
     id: sale.id,
     receiptNumber: sale.receiptNumber,
     staffId: sale.staffId ?? null,
     staffName,
-    totalAmount: Number(sale.totalAmount),
+    customerId: sale.customerId ?? null,
+    customerName,
+    totalAmount,
+    amountPaid,
+    balance: amountPaid !== null ? totalAmount - amountPaid : 0,
     discount: Number(sale.discount),
     tax: Number(sale.tax),
     paymentMethod: sale.paymentMethod,
@@ -64,7 +73,6 @@ router.get("/", async (req, res) => {
     ? await db.select().from(salesTable).where(and(...filters)).orderBy(salesTable.createdAt)
     : await db.select().from(salesTable).orderBy(salesTable.createdAt);
 
-  // Collect staff names
   const staffIds = [...new Set(rows.map(r => r.staffId).filter(Boolean) as number[])];
   const staffMap = new Map<number, string>();
   for (const sid of staffIds) {
@@ -72,19 +80,26 @@ router.get("/", async (req, res) => {
     if (s) staffMap.set(sid, s.name);
   }
 
-  return res.json(rows.map(r => ({
-    id: r.id,
-    receiptNumber: r.receiptNumber,
-    staffId: r.staffId ?? null,
-    staffName: r.staffId ? (staffMap.get(r.staffId) ?? null) : null,
-    totalAmount: Number(r.totalAmount),
-    discount: Number(r.discount),
-    tax: Number(r.tax),
-    paymentMethod: r.paymentMethod,
-    status: r.status,
-    notes: r.notes ?? null,
-    createdAt: r.createdAt.toISOString(),
-  })));
+  return res.json(rows.map(r => {
+    const totalAmount = Number(r.totalAmount);
+    const amountPaid = r.amountPaid !== null && r.amountPaid !== undefined ? Number(r.amountPaid) : null;
+    return {
+      id: r.id,
+      receiptNumber: r.receiptNumber,
+      staffId: r.staffId ?? null,
+      staffName: r.staffId ? (staffMap.get(r.staffId) ?? null) : null,
+      customerId: r.customerId ?? null,
+      totalAmount,
+      amountPaid,
+      balance: amountPaid !== null ? totalAmount - amountPaid : 0,
+      discount: Number(r.discount),
+      tax: Number(r.tax),
+      paymentMethod: r.paymentMethod,
+      status: r.status,
+      notes: r.notes ?? null,
+      createdAt: r.createdAt.toISOString(),
+    };
+  }));
 });
 
 router.post("/", async (req, res) => {
@@ -92,8 +107,9 @@ router.post("/", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 
   const { items, staffId, discount = 0, tax = 0, paymentMethod, notes } = parsed.data;
+  const { customerId: rawCustomerId, amountPaid: rawAmountPaid } = req.body;
+  const customerId = rawCustomerId ? Number(rawCustomerId) : null;
 
-  // Calculate total
   let subtotal = 0;
   for (const item of items) {
     subtotal += item.quantity * item.unitPrice;
@@ -101,10 +117,17 @@ router.post("/", async (req, res) => {
   const totalAmount = subtotal - discount + tax;
   const receiptNumber = generateReceiptNumber();
 
+  // For credit sales: track amountPaid; for other methods: null (fully paid, no tracking needed)
+  const amountPaid = paymentMethod === "credit"
+    ? String(rawAmountPaid !== undefined ? Number(rawAmountPaid) : 0)
+    : null;
+
   const [sale] = await db.insert(salesTable).values({
     receiptNumber,
     staffId: staffId ?? null,
+    customerId,
     totalAmount: String(totalAmount),
+    amountPaid,
     discount: String(discount),
     tax: String(tax),
     paymentMethod,
@@ -112,7 +135,6 @@ router.post("/", async (req, res) => {
     notes: notes ?? null,
   }).returning();
 
-  // Insert items and update stock
   for (const item of items) {
     await db.insert(saleItemsTable).values({
       saleId: sale.id,
@@ -121,7 +143,6 @@ router.post("/", async (req, res) => {
       unitPrice: String(item.unitPrice),
       total: String(item.quantity * item.unitPrice),
     });
-    // Deduct from stock
     const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
     if (product) {
       await db.update(productsTable)
@@ -131,6 +152,32 @@ router.post("/", async (req, res) => {
   }
 
   return res.status(201).json(await formatSaleDetail(sale));
+});
+
+// PATCH /api/sales/:id/payment — record a payment against a credit sale
+router.patch("/:id/payment", async (req, res) => {
+  const id = Number(req.params.id);
+  const { amount } = req.body;
+  if (!amount || Number(amount) <= 0) return res.status(400).json({ error: "Invalid amount" });
+
+  const [sale] = await db.select().from(salesTable).where(eq(salesTable.id, id));
+  if (!sale) return res.status(404).json({ error: "Sale not found" });
+  if (!sale.customerId) return res.status(400).json({ error: "Sale is not linked to a customer" });
+
+  const currentPaid = Number(sale.amountPaid ?? 0);
+  const newPaid = Math.min(currentPaid + Number(amount), Number(sale.totalAmount));
+
+  const [updated] = await db.update(salesTable)
+    .set({ amountPaid: String(newPaid) })
+    .where(eq(salesTable.id, id))
+    .returning();
+
+  return res.json({
+    id: updated.id,
+    totalAmount: Number(updated.totalAmount),
+    amountPaid: Number(updated.amountPaid),
+    balance: Number(updated.totalAmount) - Number(updated.amountPaid ?? 0),
+  });
 });
 
 router.get("/:id", async (req, res) => {

@@ -56,18 +56,19 @@ router.get("/stats", async (req, res) => {
   });
 });
 
-// PATCH /api/admin/stores/:id - update store (activate/deactivate, change plan)
+// PATCH /api/admin/stores/:id - update store (activate/deactivate, change plan, extend subscription)
 router.patch("/stores/:id", async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ error: "Super admin only" });
   const id = Number(req.params.id);
-  const { isActive, subscriptionStatus, plan } = req.body;
+  const { isActive, subscriptionStatus, plan, trialEndsAt } = req.body;
   const update: Record<string, any> = {};
   if (isActive !== undefined) update.isActive = isActive;
   if (subscriptionStatus) update.subscriptionStatus = subscriptionStatus;
   if (plan) update.plan = plan;
+  if (trialEndsAt) update.trialEndsAt = new Date(trialEndsAt);
   const [store] = await db.update(storesTable).set(update).where(eq(storesTable.id, id)).returning();
   if (!store) return res.status(404).json({ error: "Not found" });
-  return res.json({ id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, isActive: store.isActive });
+  return res.json({ id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString(), isActive: store.isActive });
 });
 
 export default router;

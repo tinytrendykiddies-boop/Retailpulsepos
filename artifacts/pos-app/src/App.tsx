@@ -9,6 +9,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Inventory from "@/pages/inventory";
 import Customers from "@/pages/customers";
+import Unpaid from "@/pages/unpaid";
 
 import AccountingPayments from "@/pages/accounting-payments";
 import AccountingExpenseReports from "@/pages/accounting-expense-reports";
@@ -139,6 +140,7 @@ function AppRoutes() {
 
         {/* People — Customers */}
         <Route path="/customers" component={Customers} />
+        <Route path="/unpaid" component={Unpaid} />
         <Route path="/people/loyalty" component={PeopleLoyalty} />
         <Route path="/people/customer-reports" component={PeopleCustomerReports} />
 

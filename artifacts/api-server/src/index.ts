@@ -1,5 +1,19 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { db, storesTable } from "@workspace/db";
+import { inArray } from "drizzle-orm";
+
+async function applyGrantedSubscriptions() {
+  const raw = process.env.GRANT_ENTERPRISE_STORE_IDS;
+  if (!raw) return;
+  const ids = raw.split(",").map(s => Number(s.trim())).filter(n => n > 0);
+  if (!ids.length) return;
+  const oneYearFromNow = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  await db.update(storesTable)
+    .set({ plan: "enterprise", subscriptionStatus: "active", trialEndsAt: oneYearFromNow })
+    .where(inArray(storesTable.id, ids));
+  logger.info({ ids }, "Granted enterprise subscriptions via GRANT_ENTERPRISE_STORE_IDS");
+}
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +36,5 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  applyGrantedSubscriptions().catch(e => logger.error({ err: e }, "Failed to apply granted subscriptions"));
 });

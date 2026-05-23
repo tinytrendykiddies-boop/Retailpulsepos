@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, customersTable, salesTable } from "@workspace/db";
-import { eq, ilike, sql } from "drizzle-orm";
+import { eq, ilike, sql, and, isNotNull } from "drizzle-orm";
 
 const router = Router();
 
@@ -63,6 +63,49 @@ router.delete("/:id", async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(customersTable).where(eq(customersTable.id, id));
   return res.json({ success: true });
+});
+
+// GET /api/customers/unpaid — customers with outstanding credit balances
+router.get("/unpaid", async (req, res) => {
+  const creditSales = await db.select().from(salesTable)
+    .where(and(
+      isNotNull(salesTable.customerId),
+      isNotNull(salesTable.amountPaid),
+      sql`CAST(${salesTable.amountPaid} AS NUMERIC) < CAST(${salesTable.totalAmount} AS NUMERIC)`
+    ))
+    .orderBy(salesTable.createdAt);
+
+  if (!creditSales.length) return res.json([]);
+
+  const customerIds = [...new Set(creditSales.map(s => s.customerId!))];
+  const allCustomers = await Promise.all(
+    customerIds.map(id => db.select().from(customersTable).where(eq(customersTable.id, id)))
+  );
+  const customerMap = new Map(allCustomers.flat().map(c => [c.id, c]));
+
+  const result = customerIds.map(customerId => {
+    const customer = customerMap.get(customerId);
+    const sales = creditSales.filter(s => s.customerId === customerId);
+    const totalBalance = sales.reduce((sum, s) => sum + (Number(s.totalAmount) - Number(s.amountPaid)), 0);
+    return {
+      customerId,
+      customerName: customer?.name ?? "Unknown",
+      customerPhone: customer?.phone ?? null,
+      totalBalance,
+      sales: sales.map(s => ({
+        id: s.id,
+        receiptNumber: s.receiptNumber,
+        totalAmount: Number(s.totalAmount),
+        amountPaid: Number(s.amountPaid),
+        balance: Number(s.totalAmount) - Number(s.amountPaid),
+        date: s.createdAt.toISOString(),
+        notes: s.notes ?? null,
+      })),
+    };
+  }).filter(c => c.totalBalance > 0)
+    .sort((a, b) => b.totalBalance - a.totalBalance);
+
+  return res.json(result);
 });
 
 router.get("/reports", async (req, res) => {
