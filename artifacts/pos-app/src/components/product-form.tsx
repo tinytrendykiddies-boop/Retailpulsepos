@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCreateCategory, getListCategoriesQueryKey } from "@workspace/api-client-react";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, Wand2, ImagePlus, ShoppingBag, Package2, Wrench, Wheat, X } from "lucide-react";
+import { Loader2, Wand2, ImagePlus, ShoppingBag, Package2, Wrench, Wheat, X, Plus, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const productSchema = z.object({
@@ -81,9 +83,15 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ defaultValues, categories, brands = [], onSubmit, onCancel, isPending, isEdit = false }: ProductFormProps) {
+  const queryClient = useQueryClient();
+  const createCategory = useCreateCategory();
+
   const [productType, setProductType] = useState("single");
   const [addAnother, setAddAnother] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -132,6 +140,21 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
     const reader = new FileReader();
     reader.onload = () => setImagePreview(reader.result as string);
     reader.readAsDataURL(file);
+  };
+
+  const handleAddCategory = async () => {
+    const name = newCategoryName.trim();
+    if (!name) return;
+    setSavingCategory(true);
+    try {
+      const created = await createCategory.mutateAsync({ data: { name } });
+      queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
+      form.setValue("categoryId", String(created.id), { shouldValidate: true });
+      setNewCategoryName("");
+      setShowNewCategory(false);
+    } finally {
+      setSavingCategory(false);
+    }
   };
 
   const handleSubmit = (data: ProductFormValues) => {
@@ -239,13 +262,45 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
 
                 <FormField control={form.control} name="categoryId" render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="after:content-['*'] after:text-destructive after:ml-0.5">Category</FormLabel>
+                    <div className="flex items-center justify-between">
+                      <FormLabel className="after:content-['*'] after:text-destructive after:ml-0.5">Category</FormLabel>
+                      <button
+                        type="button"
+                        onClick={() => { setShowNewCategory(v => !v); setNewCategoryName(""); }}
+                        className="text-xs text-primary hover:underline flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        {showNewCategory ? "Cancel" : "New category"}
+                      </button>
+                    </div>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger></FormControl>
                       <SelectContent>
                         {categories?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
+                    {showNewCategory && (
+                      <div className="flex gap-2 mt-1">
+                        <Input
+                          autoFocus
+                          placeholder="Category name, e.g. Beverages"
+                          value={newCategoryName}
+                          onChange={e => setNewCategoryName(e.target.value)}
+                          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddCategory(); } }}
+                          className="h-8 text-sm"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 gap-1 shrink-0"
+                          disabled={!newCategoryName.trim() || savingCategory}
+                          onClick={handleAddCategory}
+                        >
+                          {savingCategory ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          Add
+                        </Button>
+                      </div>
+                    )}
                     <FieldHint>Which aisle or group does this product belong to? (e.g., Drinks, Electronics)</FieldHint>
                     <FormMessage />
                   </FormItem>
@@ -268,7 +323,7 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
                         )}
                       </div>
                     </FormControl>
-                    <FieldHint>Who makes this product? (e.g., Nike, Samsung, Unilever, Indomie). Type to see existing brands or enter a new one.</FieldHint>
+                    <FieldHint>Type an existing brand to select it, or type any new brand name — it will be saved automatically when you save the product.</FieldHint>
                     <FormMessage />
                   </FormItem>
                 )} />
