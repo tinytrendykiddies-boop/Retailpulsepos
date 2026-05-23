@@ -8,13 +8,141 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import { ProductForm, PRODUCT_FORM_DEFAULTS, type ProductFormValues } from "@/components/product-form";
 import { BarcodePrinter } from "@/components/barcode-printer";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+// ----- Stock Adjustment Dialog -----
+const ADJUST_REASONS = [
+  { value: "physical_count", label: "Physical Count / Stock Take" },
+  { value: "received_goods", label: "Received Goods (without purchase order)" },
+  { value: "damaged", label: "Damaged / Expired Goods" },
+  { value: "theft_loss", label: "Theft / Loss / Shrinkage" },
+  { value: "return_supplier", label: "Returned to Supplier" },
+  { value: "data_correction", label: "Data Correction" },
+  { value: "other", label: "Other" },
+];
+
+interface AdjustProduct { id: number; name: string; sku: string; stock: number; unit: string }
+
+function StockAdjustDialog({ product, onClose }: { product: AdjustProduct; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const updateProduct = useUpdateProduct();
+  const [physicalCount, setPhysicalCount] = useState<string>(String(product.stock));
+  const [reason, setReason] = useState("physical_count");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const physical = parseInt(physicalCount, 10);
+  const isValid = !isNaN(physical) && physical >= 0;
+  const diff = isValid ? physical - product.stock : 0;
+
+  const handleSave = async () => {
+    if (!isValid) return;
+    setSaving(true);
+    try {
+      await updateProduct.mutateAsync({ id: product.id, data: { stock: physical } });
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      setDone(true);
+      setTimeout(onClose, 1200);
+    } catch {
+      // nothing — button will re-enable
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Product info */}
+      <div className="bg-muted/40 rounded-lg px-4 py-3 flex items-center justify-between">
+        <div>
+          <p className="font-semibold">{product.name}</p>
+          <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-muted-foreground">System stock</p>
+          <p className="text-2xl font-bold">{product.stock} <span className="text-sm font-normal text-muted-foreground">{product.unit}</span></p>
+        </div>
+      </div>
+
+      {/* Physical count input */}
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">Physical count (what you actually have)</label>
+        <Input
+          type="number"
+          min={0}
+          value={physicalCount}
+          onChange={e => setPhysicalCount(e.target.value)}
+          className="text-lg h-12"
+          autoFocus
+        />
+      </div>
+
+      {/* Difference indicator */}
+      {isValid && physicalCount !== "" && (
+        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium ${
+          diff > 0 ? "bg-green-50 text-green-700 border border-green-200"
+          : diff < 0 ? "bg-red-50 text-red-700 border border-red-200"
+          : "bg-muted/40 text-muted-foreground"
+        }`}>
+          {diff > 0 ? <TrendingUp className="w-4 h-4" /> : diff < 0 ? <TrendingDown className="w-4 h-4" /> : <Minus className="w-4 h-4" />}
+          {diff === 0
+            ? "No change — counts match"
+            : diff > 0
+            ? `Stock will increase by ${diff} ${product.unit}${diff !== 1 ? "s" : ""} (${product.stock} → ${physical})`
+            : `Stock will decrease by ${Math.abs(diff)} ${product.unit}${Math.abs(diff) !== 1 ? "s" : ""} (${product.stock} → ${physical})`}
+        </div>
+      )}
+
+      {/* Reason */}
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium">Reason for adjustment</label>
+        <Select value={reason} onValueChange={setReason}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ADJUST_REASONS.map(r => (
+              <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Notes */}
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium text-muted-foreground">Notes <span className="font-normal">(optional)</span></label>
+        <Textarea
+          placeholder="e.g. Counted after closing on 23 May..."
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          rows={2}
+        />
+      </div>
+
+      {/* Actions */}
+      <div className="flex gap-2 justify-end">
+        <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+        <Button
+          onClick={handleSave}
+          disabled={!isValid || saving || diff === 0 || done}
+        >
+          {done ? <><CheckCircle className="w-4 h-4 mr-2" />Saved!</>
+           : saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Saving…</>
+           : "Save Adjustment"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 // ----- Import Modal -----
 
@@ -260,6 +388,7 @@ export default function Inventory() {
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [adjustingProduct, setAdjustingProduct] = useState<AdjustProduct | null>(null);
 
   useEffect(() => {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
@@ -429,6 +558,22 @@ export default function Inventory() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={!!adjustingProduct} onOpenChange={open => { if (!open) setAdjustingProduct(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <SlidersHorizontal className="w-5 h-5" /> Adjust Stock
+            </DialogTitle>
+          </DialogHeader>
+          {adjustingProduct && (
+            <StockAdjustDialog
+              product={adjustingProduct}
+              onClose={() => setAdjustingProduct(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
       <BarcodePrinter
         open={isPrintOpen}
         onClose={() => setIsPrintOpen(false)}
@@ -497,6 +642,13 @@ export default function Inventory() {
                 <TableCell className="text-muted-foreground">{p.unit}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost" size="icon"
+                      title="Adjust Stock"
+                      onClick={() => setAdjustingProduct({ id: p.id, name: p.name, sku: p.sku, stock: p.stock, unit: p.unit ?? "piece" })}
+                    >
+                      <SlidersHorizontal className="w-4 h-4" />
+                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => handleEdit(p)}><Edit className="w-4 h-4" /></Button>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDelete(p.id)}><Trash2 className="w-4 h-4" /></Button>
                   </div>
