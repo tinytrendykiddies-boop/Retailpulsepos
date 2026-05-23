@@ -154,28 +154,47 @@ router.post("/import", async (req, res) => {
         }
         return "";
       };
+      const toStrOpt = (...vals: any[]): string | undefined => {
+        const s = toStr(...vals);
+        return s || undefined;
+      };
+      const autoSku = () => `IMP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+
+      const rawSku = toStr(p.sku, p.SKU, p.barcode, p.Barcode, p["Product Code"], p["product code"], p.code, p.Code);
       const parsed = CreateProductBody.safeParse({
         name: toStr(p.name, p.Name, p["Product Name"], p["product name"], p["item name"]),
-        sku: toStr(p.sku, p.SKU, p.barcode, p.Barcode, p["Product Code"], p["product code"], p.code, p.Code),
+        sku: rawSku || autoSku(),
         price: resolveNum("price", "Price", "selling price", "Selling Price", "unit price", "Unit Price", "sale price", "retail price"),
         costPrice: resolveNum("costPrice", "cost_price", "Cost Price", "cost", "Cost", "buying price", "purchase price", "landing cost"),
         stock: resolveNum("stock", "Stock", "quantity", "Quantity", "qty", "Qty", "available"),
         reorderLevel: resolveNum("reorderLevel", "reorder_level", "Reorder Level", "reorder", "min stock") || 5,
-        unit: p.unit || p.Unit || "piece",
-        brand: p.brand || p.Brand || undefined,
-        description: p.description || p.Description || p.notes || p.Notes || undefined,
+        unit: toStr(p.unit, p.Unit) || "piece",
+        brand: toStrOpt(p.brand, p.Brand, p["brand name"], p["Brand Name"]),
+        description: toStrOpt(p.description, p.Description, p.notes, p.Notes),
         categoryId,
       });
       if (!parsed.success) {
         results.failed++;
-        results.errors.push(`Row "${p.name}": ${parsed.error.issues[0]?.message}`);
+        const field = parsed.error.issues[0]?.path?.join(".") ?? "field";
+        results.errors.push(`Row "${String(p.name ?? "unknown")}": ${field} — ${parsed.error.issues[0]?.message}`);
         continue;
       }
-      await db.insert(productsTable).values({
+      // Try insert; if SKU conflicts, auto-generate a new one and retry once
+      let inserted = await db.insert(productsTable).values({
         ...parsed.data,
         price: String(parsed.data.price),
         costPrice: String(parsed.data.costPrice),
-      }).onConflictDoNothing();
+      }).onConflictDoNothing().returning({ id: productsTable.id });
+
+      if (inserted.length === 0) {
+        // Duplicate SKU — retry with a fresh generated code
+        inserted = await db.insert(productsTable).values({
+          ...parsed.data,
+          sku: autoSku(),
+          price: String(parsed.data.price),
+          costPrice: String(parsed.data.costPrice),
+        }).returning({ id: productsTable.id });
+      }
       results.success++;
     } catch (e: any) {
       results.failed++;
