@@ -8,10 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import { ProductForm, PRODUCT_FORM_DEFAULTS, type ProductFormValues } from "@/components/product-form";
+import { BarcodePrinter } from "@/components/barcode-printer";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -214,6 +215,7 @@ export default function Inventory() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
 
   useEffect(() => {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
@@ -317,12 +319,15 @@ export default function Inventory() {
             <span className="ml-2 capitalize text-xs bg-muted px-2 py-0.5 rounded-full">{store?.plan || "trial"} plan</span>
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={handleExport} disabled={!products || products.length === 0} className="gap-2">
             <Download className="w-4 h-4" /> Export Excel
           </Button>
           <Button variant="outline" onClick={() => setIsImportOpen(true)} className="gap-2">
             <FileSpreadsheet className="w-4 h-4" /> Import CSV/Excel
+          </Button>
+          <Button variant="outline" onClick={() => setIsPrintOpen(true)} disabled={!products || products.length === 0} className="gap-2">
+            <Printer className="w-4 h-4" /> Print Labels
           </Button>
           <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
             <Plus className="w-4 h-4" /> Add Product
@@ -379,6 +384,13 @@ export default function Inventory() {
           <ImportModal onClose={() => setIsImportOpen(false)} />
         </DialogContent>
       </Dialog>
+
+      <BarcodePrinter
+        open={isPrintOpen}
+        onClose={() => setIsPrintOpen(false)}
+        products={products ?? []}
+        storeName={store?.name ?? ""}
+      />
 
       <div className="flex items-center gap-4">
         <div className="relative flex-1">
