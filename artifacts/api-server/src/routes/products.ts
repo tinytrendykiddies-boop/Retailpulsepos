@@ -1,41 +1,45 @@
 import { Router } from "express";
 import { db, productsTable, categoriesTable } from "@workspace/db";
-import { eq, and, lte, ilike, sql, SQL } from "drizzle-orm";
-import { CreateProductBody, UpdateProductBody, GetProductParams, UpdateProductParams, DeleteProductParams, ListProductsQueryParams } from "@workspace/api-zod";
+import { eq, and, ilike, lte, sql, SQL } from "drizzle-orm";
+import { CreateProductBody, UpdateProductBody, UpdateProductParams, DeleteProductParams, GetProductParams, ListProductsQueryParams } from "@workspace/api-zod";
 
 const router = Router();
 
-const PLAN_LIMITS: Record<string, number> = {
-  basic: 1500,
-  pro: 2500,
-  enterprise: Infinity,
-  trial: Infinity,
-};
-
-function formatProduct(r: typeof productsTable.$inferSelect, categoryName?: string | null) {
+function formatProduct(p: typeof productsTable.$inferSelect, categoryName?: string | null) {
   return {
-    id: r.id,
-    name: r.name,
-    sku: r.sku,
-    description: r.description ?? null,
-    categoryId: r.categoryId ?? null,
+    id: p.id,
+    storeId: p.storeId,
+    name: p.name,
+    sku: p.sku,
+    description: p.description ?? null,
+    categoryId: p.categoryId ?? null,
     categoryName: categoryName ?? null,
-    price: Number(r.price),
-    costPrice: Number(r.costPrice),
-    stock: r.stock,
-    reorderLevel: r.reorderLevel,
-    unit: r.unit,
-    brand: r.brand ?? null,
-    createdAt: r.createdAt.toISOString(),
+    price: Number(p.price),
+    costPrice: Number(p.costPrice),
+    stock: p.stock,
+    reorderLevel: p.reorderLevel,
+    unit: p.unit,
+    brand: p.brand ?? null,
+    createdAt: p.createdAt.toISOString(),
   };
 }
 
-async function checkProductLimit(req: any, res: any, addCount = 1): Promise<boolean> {
+const PLAN_LIMITS: Record<string, number> = {
+  trial: 1000,
+  basic: 1500,
+  pro: 2500,
+  enterprise: Infinity,
+};
+
+async function checkProductLimit(req: any, res: any, addCount: number): Promise<boolean> {
   const plan = req.store?.plan || "trial";
   const limit = PLAN_LIMITS[plan] ?? 1000;
   if (!isFinite(limit)) return true;
 
-  const [{ count }] = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(productsTable);
+  const storeId = req.user.storeId;
+  const [{ count }] = await db.select({ count: sql<number>`cast(count(*) as int)` })
+    .from(productsTable)
+    .where(eq(productsTable.storeId, storeId));
   if ((count + addCount) > limit) {
     res.status(403).json({
       error: `Product limit reached for ${plan} plan (${limit} products). Upgrade to add more.`,
@@ -48,8 +52,9 @@ async function checkProductLimit(req: any, res: any, addCount = 1): Promise<bool
 }
 
 router.get("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const q = ListProductsQueryParams.safeParse(req.query);
-  const filters: SQL[] = [];
+  const filters: SQL[] = [eq(productsTable.storeId, storeId)];
   if (q.success) {
     if (q.data.categoryId) filters.push(eq(productsTable.categoryId, q.data.categoryId));
     if (q.data.lowStock === true || String(q.data.lowStock) === "true") {
@@ -62,7 +67,7 @@ router.get("/", async (req, res) => {
     .select({ product: productsTable, categoryName: categoriesTable.name })
     .from(productsTable)
     .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
-    .where(filters.length ? and(...filters) : undefined)
+    .where(and(...filters))
     .orderBy(productsTable.name);
 
   return res.json(rows.map(r => formatProduct(r.product, r.categoryName)));
@@ -70,26 +75,32 @@ router.get("/", async (req, res) => {
 
 // GET /api/products/count
 router.get("/count", async (req, res) => {
-  const [{ count }] = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(productsTable);
+  const storeId = req.user!.storeId;
+  const [{ count }] = await db.select({ count: sql<number>`cast(count(*) as int)` })
+    .from(productsTable)
+    .where(eq(productsTable.storeId, storeId));
   const plan = (req as any).store?.plan || "trial";
   const limit = PLAN_LIMITS[plan] ?? 1000;
   return res.json({ count, limit: isFinite(limit) ? limit : null, plan });
 });
 
 router.post("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const parsed = CreateProductBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
   if (!await checkProductLimit(req, res, 1)) return;
   const [row] = await db.insert(productsTable).values({
     ...parsed.data,
+    storeId,
     price: String(parsed.data.price),
     costPrice: String(parsed.data.costPrice),
   }).returning();
   return res.status(201).json(formatProduct(row));
 });
 
-// POST /api/products/import — bulk import (Enterprise only for >50, others max 50)
+// POST /api/products/import — bulk import (Enterprise unlimited, others max 50)
 router.post("/import", async (req, res) => {
+  const storeId = req.user!.storeId;
   const plan = (req as any).store?.plan || "trial";
   const { products } = req.body;
 
@@ -108,7 +119,7 @@ router.post("/import", async (req, res) => {
 
   const results = { success: 0, failed: 0, errors: [] as string[] };
 
-  // --- Auto-create categories from CSV and build name→id map ---
+  // Auto-create categories scoped to this store and build name→id map
   const categoryNameToId = new Map<string, number>();
   const uniqueCategoryNames = [
     ...new Set(
@@ -119,16 +130,17 @@ router.post("/import", async (req, res) => {
   ] as string[];
 
   if (uniqueCategoryNames.length > 0) {
-    // Fetch existing categories
-    const existing = await db.select({ id: categoriesTable.id, name: categoriesTable.name }).from(categoriesTable);
+    const existing = await db.select({ id: categoriesTable.id, name: categoriesTable.name })
+      .from(categoriesTable)
+      .where(eq(categoriesTable.storeId, storeId));
     for (const row of existing) {
       categoryNameToId.set(row.name.toLowerCase(), row.id);
     }
-    // Create any that don't exist yet
     for (const name of uniqueCategoryNames) {
       const key = name.toLowerCase();
       if (!categoryNameToId.has(key)) {
-        const [created] = await db.insert(categoriesTable).values({ name }).returning({ id: categoriesTable.id, name: categoriesTable.name });
+        const [created] = await db.insert(categoriesTable).values({ name, storeId })
+          .returning({ id: categoriesTable.id, name: categoriesTable.name });
         categoryNameToId.set(created.name.toLowerCase(), created.id);
       }
     }
@@ -136,12 +148,10 @@ router.post("/import", async (req, res) => {
 
   for (const p of products) {
     try {
-      // Resolve price from any common column name variant
       const resolveNum = (...keys: string[]) => {
         for (const k of keys) {
           const v = p[k];
           if (v !== undefined && v !== null && v !== "") {
-            // Strip currency symbols (₦, N, $, £, €), commas, spaces before parsing
             const cleaned = typeof v === "string"
               ? v.replace(/[₦$£€]/g, "").replace(/^[A-Za-z]+/, "").replace(/,/g, "").trim()
               : v;
@@ -196,14 +206,15 @@ router.post("/import", async (req, res) => {
       // Try insert; if SKU conflicts, auto-generate a new one and retry once
       let inserted = await db.insert(productsTable).values({
         ...parsed.data,
+        storeId,
         price: String(parsed.data.price),
         costPrice: String(parsed.data.costPrice),
       }).onConflictDoNothing().returning({ id: productsTable.id });
 
       if (inserted.length === 0) {
-        // Duplicate SKU — retry with a fresh generated code
         inserted = await db.insert(productsTable).values({
           ...parsed.data,
+          storeId,
           sku: autoSku(),
           price: String(parsed.data.price),
           costPrice: String(parsed.data.costPrice),
@@ -220,18 +231,20 @@ router.post("/import", async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const p = GetProductParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   const [row] = await db
     .select({ product: productsTable, categoryName: categoriesTable.name })
     .from(productsTable)
     .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
-    .where(eq(productsTable.id, p.data.id));
+    .where(and(eq(productsTable.id, p.data.id), eq(productsTable.storeId, storeId)));
   if (!row) return res.status(404).json({ error: "Not found" });
   return res.json(formatProduct(row.product, row.categoryName));
 });
 
 router.patch("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const p = UpdateProductParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   const parsed = UpdateProductBody.safeParse(req.body);
@@ -239,15 +252,18 @@ router.patch("/:id", async (req, res) => {
   const updateData: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.price !== undefined) updateData.price = String(parsed.data.price);
   if (parsed.data.costPrice !== undefined) updateData.costPrice = String(parsed.data.costPrice);
-  const [row] = await db.update(productsTable).set(updateData).where(eq(productsTable.id, p.data.id)).returning();
+  const [row] = await db.update(productsTable).set(updateData)
+    .where(and(eq(productsTable.id, p.data.id), eq(productsTable.storeId, storeId)))
+    .returning();
   if (!row) return res.status(404).json({ error: "Not found" });
   return res.json(formatProduct(row));
 });
 
 router.delete("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const p = DeleteProductParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
-  await db.delete(productsTable).where(eq(productsTable.id, p.data.id));
+  await db.delete(productsTable).where(and(eq(productsTable.id, p.data.id), eq(productsTable.storeId, storeId)));
   return res.status(204).send();
 });
 

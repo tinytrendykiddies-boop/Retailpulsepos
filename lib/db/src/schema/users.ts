@@ -9,6 +9,7 @@ export const usersTable = pgTable("users", {
   role: text("role").notNull().default("staff"),
   businessType: text("business_type"),
   isActive: boolean("is_active").notNull().default(true),
+  permissions: text("permissions"), // JSON array of permission keys; null = use role defaults
   resetToken: text("reset_token"),
   resetTokenExpiresAt: timestamp("reset_token_expires_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

@@ -10,6 +10,33 @@ const router = Router();
 
 const VALID_BUSINESS_TYPES = ["supermarket", "fashion", "ready_to_wear", "food", "salon", "tailor"];
 
+export const ALL_PERMISSIONS = [
+  "dashboard", "pos", "sales", "inventory", "purchases", "expenses",
+  "reports", "staff", "customers", "suppliers", "returns",
+  "accounting", "settings", "attendance", "checklists", "brands",
+  "sms", "payment_hub",
+] as const;
+
+export type Permission = (typeof ALL_PERMISSIONS)[number];
+
+function resolvePermissions(role: string, stored: string | null | undefined): string[] {
+  if (role === "admin" || role === "superadmin") return [...ALL_PERMISSIONS];
+  if (!stored) {
+    // Default permissions for manager vs staff
+    if (role === "manager") {
+      return ALL_PERMISSIONS.filter(p => p !== "settings" && p !== "staff");
+    }
+    // Default staff: pos, sales, inventory view
+    return ["dashboard", "pos", "sales", "inventory"];
+  }
+  try {
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.filter(p => ALL_PERMISSIONS.includes(p as Permission)) : [...ALL_PERMISSIONS];
+  } catch {
+    return ["dashboard", "pos", "sales", "inventory"];
+  }
+}
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
@@ -189,8 +216,9 @@ router.get("/me", requireAuth, async (req, res) => {
 
   if (!dbUser || !store) return res.status(404).json({ error: "User not found" });
 
+  const permissions = resolvePermissions(dbUser.role, dbUser.permissions);
   return res.json({
-    user: { id: dbUser.id, name: dbUser.name, email: dbUser.email, role: dbUser.role, businessType: dbUser.businessType },
+    user: { id: dbUser.id, name: dbUser.name, email: dbUser.email, role: dbUser.role, businessType: dbUser.businessType, permissions },
     store: {
       id: store.id,
       name: store.name,
@@ -309,7 +337,39 @@ router.patch("/profile", requireAuth, async (req, res) => {
 // GET /api/auth/store-users
 router.get("/store-users", requireAuth, async (req, res) => {
   const users = await db.select().from(usersTable).where(eq(usersTable.storeId, req.user!.storeId));
-  return res.json(users.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, isActive: u.isActive, createdAt: u.createdAt.toISOString() })));
+  return res.json(users.map(u => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    isActive: u.isActive,
+    permissions: resolvePermissions(u.role, u.permissions),
+    rawPermissions: u.permissions ?? null,
+    createdAt: u.createdAt.toISOString(),
+  })));
+});
+
+// PATCH /api/auth/store-users/:id/permissions
+router.patch("/store-users/:id/permissions", requireAuth, async (req, res) => {
+  if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
+    return res.status(403).json({ error: "Admin only" });
+  }
+  const targetId = Number(req.params.id);
+  const { permissions } = req.body;
+  if (!Array.isArray(permissions)) {
+    return res.status(400).json({ error: "permissions must be an array" });
+  }
+  const valid = permissions.filter(p => ALL_PERMISSIONS.includes(p as Permission));
+  const [target] = await db.select().from(usersTable)
+    .where(and(eq(usersTable.id, targetId), eq(usersTable.storeId, req.user!.storeId)));
+  if (!target) return res.status(404).json({ error: "User not found" });
+  if (target.role === "admin" || target.role === "superadmin") {
+    return res.status(400).json({ error: "Cannot restrict admin permissions" });
+  }
+  await db.update(usersTable)
+    .set({ permissions: JSON.stringify(valid) })
+    .where(eq(usersTable.id, targetId));
+  return res.json({ id: targetId, permissions: valid });
 });
 
 // POST /api/auth/invite
@@ -330,12 +390,17 @@ router.post("/invite", requireAuth, async (req, res) => {
     const tempPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 
     const passwordHash = await bcrypt.hash(tempPassword, 12);
+    const { permissions: rawPerms } = req.body;
+    const permissionsJson = Array.isArray(rawPerms) && rawPerms.length > 0
+      ? JSON.stringify(rawPerms.filter(p => ALL_PERMISSIONS.includes(p as Permission)))
+      : null;
     const [user] = await db.insert(usersTable).values({
       storeId: req.user!.storeId,
       name,
       email: email.toLowerCase(),
       passwordHash,
       role: role || "staff",
+      permissions: permissionsJson,
     }).returning();
 
     sendStaffInviteEmail({

@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const purchasesTable = pgTable("purchases", {
   id: serial("id").primaryKey(),
+  storeId: integer("store_id").notNull().default(1),
   orderNumber: text("order_number").notNull().unique(),
   supplierId: integer("supplier_id").notNull(),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
@@ -25,7 +26,7 @@ export const purchaseItemsTable = pgTable("purchase_items", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const insertPurchaseSchema = createInsertSchema(purchasesTable).omit({ id: true, createdAt: true, orderNumber: true });
+export const insertPurchaseSchema = createInsertSchema(purchasesTable).omit({ id: true, createdAt: true, orderNumber: true, storeId: true });
 export type InsertPurchase = z.infer<typeof insertPurchaseSchema>;
 export type Purchase = typeof purchasesTable.$inferSelect;
 export type PurchaseItem = typeof purchaseItemsTable.$inferSelect;

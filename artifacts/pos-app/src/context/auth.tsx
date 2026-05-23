@@ -6,6 +6,7 @@ export interface AuthUser {
   email: string;
   role: string;
   businessType?: string | null;
+  permissions: string[];
 }
 
 export interface AuthStore {
@@ -30,6 +31,7 @@ interface AuthState {
   trialDaysLeft: number;
   refetch: () => void;
   logout: () => Promise<void>;
+  hasPermission: (perm: string) => boolean;
 }
 
 const AuthContext = createContext<AuthState>({
@@ -41,6 +43,7 @@ const AuthContext = createContext<AuthState>({
   trialDaysLeft: 0,
   refetch: () => {},
   logout: async () => {},
+  hasPermission: () => true,
 });
 
 function computeSubscriptionState(store: AuthStore | null) {
@@ -91,6 +94,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const { hasActiveSubscription, trialDaysLeft } = computeSubscriptionState(store);
 
+  const hasPermission = (perm: string) => {
+    if (!user) return false;
+    if (user.role === "admin" || user.role === "superadmin") return true;
+    return user.permissions?.includes(perm) ?? false;
+  };
+
   return (
     <AuthContext.Provider value={{
       user,
@@ -101,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       trialDaysLeft,
       refetch: fetchMe,
       logout,
+      hasPermission,
     }}>
       {children}
     </AuthContext.Provider>

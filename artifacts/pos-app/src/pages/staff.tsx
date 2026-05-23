@@ -10,10 +10,34 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy, Users } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy, Users, Shield, KeyRound } from "lucide-react";
+
+const ALL_PERMISSIONS: { key: string; label: string; group: string }[] = [
+  { key: "dashboard", label: "Dashboard", group: "Core" },
+  { key: "pos", label: "POS / New Sale", group: "Core" },
+  { key: "sales", label: "Sales History", group: "Core" },
+  { key: "inventory", label: "Inventory", group: "Products" },
+  { key: "brands", label: "Brands", group: "Products" },
+  { key: "purchases", label: "Purchases", group: "Products" },
+  { key: "returns", label: "Returns", group: "Products" },
+  { key: "customers", label: "Customers", group: "People" },
+  { key: "suppliers", label: "Suppliers", group: "People" },
+  { key: "staff", label: "Staff Management", group: "People" },
+  { key: "attendance", label: "Attendance", group: "People" },
+  { key: "expenses", label: "Expenses", group: "Finance" },
+  { key: "accounting", label: "Accounting & Reports", group: "Finance" },
+  { key: "payment_hub", label: "Payment Hub", group: "Finance" },
+  { key: "reports", label: "Reports", group: "Finance" },
+  { key: "sms", label: "Bulk SMS", group: "Tools" },
+  { key: "checklists", label: "Checklists", group: "Tools" },
+  { key: "settings", label: "Settings", group: "Tools" },
+];
+
+const PERM_GROUPS = [...new Set(ALL_PERMISSIONS.map(p => p.group))];
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -30,6 +54,176 @@ const inviteSchema = z.object({
   email: z.string().email("Email is required"),
   role: z.enum(["admin", "manager", "staff"]),
 });
+
+// ---- Permissions Editor Dialog ----
+interface StoreUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  permissions: string[];
+  rawPermissions: string | null;
+}
+
+function PermissionsDialog({ user, onClose }: { user: StoreUser; onClose: () => void }) {
+  const [selected, setSelected] = useState<string[]>(user.permissions);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  const toggle = (key: string) => {
+    setSelected(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
+  };
+
+  const selectAll = () => setSelected(ALL_PERMISSIONS.map(p => p.key));
+  const clearAll = () => setSelected([]);
+
+  const handleSave = async () => {
+    setSaving(true); setError(""); setSaved(false);
+    try {
+      const res = await fetch(`${BASE}/api/auth/store-users/${user.id}/permissions`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ permissions: selected }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Failed to save"); return; }
+      setSaved(true);
+      setTimeout(() => { onClose(); }, 800);
+    } catch { setError("Network error. Please try again."); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 pb-2 border-b">
+        <div className="flex-1">
+          <p className="font-medium">{user.name}</p>
+          <p className="text-sm text-muted-foreground">{user.email} · <span className="capitalize">{user.role}</span></p>
+        </div>
+        <div className="flex gap-1.5">
+          <Button variant="ghost" size="sm" onClick={selectAll} className="h-7 text-xs">All</Button>
+          <Button variant="ghost" size="sm" onClick={clearAll} className="h-7 text-xs">None</Button>
+        </div>
+      </div>
+
+      <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+        {PERM_GROUPS.map(group => (
+          <div key={group}>
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">{group}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {ALL_PERMISSIONS.filter(p => p.group === group).map(perm => (
+                <label key={perm.key} className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 rounded px-2 py-1.5">
+                  <Checkbox
+                    checked={selected.includes(perm.key)}
+                    onCheckedChange={() => toggle(perm.key)}
+                  />
+                  <span className="text-sm">{perm.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>}
+
+      <div className="flex gap-2 pt-2 border-t">
+        <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
+        <Button onClick={handleSave} className="flex-1 gap-2" disabled={saving || saved}>
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <Check className="w-4 h-4 text-emerald-500" /> : <Shield className="w-4 h-4" />}
+          {saved ? "Saved!" : "Save Permissions"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ---- User Accounts & Permissions Section ----
+function UserAccountsSection() {
+  const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === "admin" || currentUser?.role === "superadmin";
+  const [users, setUsers] = useState<StoreUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editingUser, setEditingUser] = useState<StoreUser | null>(null);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch(`${BASE}/api/auth/store-users`, { credentials: "include" });
+      if (res.ok) setUsers(await res.json());
+    } finally { setLoading(false); }
+  };
+
+  useEffect(() => { fetchUsers(); }, []);
+
+  if (!isAdmin) return null;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold flex items-center gap-2"><KeyRound className="w-5 h-5" /> User Accounts & Permissions</h2>
+        <p className="text-sm text-muted-foreground mt-1">Control which modules each user can access.</p>
+      </div>
+
+      <div className="border rounded-md">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>User</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Permissions</TableHead>
+              <TableHead className="w-[120px]">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow><TableCell colSpan={4} className="text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></TableCell></TableRow>
+            ) : users.length === 0 ? (
+              <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">No user accounts yet. Invite staff to create accounts.</TableCell></TableRow>
+            ) : users.map(u => (
+              <TableRow key={u.id}>
+                <TableCell>
+                  <div>
+                    <p className="font-medium">{u.name}</p>
+                    <p className="text-xs text-muted-foreground">{u.email}</p>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={u.role === "admin" ? "default" : "secondary"} className="capitalize">{u.role}</Badge>
+                </TableCell>
+                <TableCell>
+                  {u.role === "admin" || u.role === "superadmin" ? (
+                    <span className="text-xs text-muted-foreground italic">Full access (admin)</span>
+                  ) : (
+                    <span className="text-sm">{u.permissions.length} of {ALL_PERMISSIONS.length} modules</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {u.role !== "admin" && u.role !== "superadmin" && (
+                    <Button variant="outline" size="sm" className="gap-1.5 h-8" onClick={() => setEditingUser(u)}>
+                      <Shield className="w-3.5 h-3.5" /> Permissions
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <Dialog open={!!editingUser} onOpenChange={o => { if (!o) { setEditingUser(null); fetchUsers(); } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Shield className="w-5 h-5" /> Edit Permissions</DialogTitle>
+          </DialogHeader>
+          {editingUser && <PermissionsDialog user={editingUser} onClose={() => { setEditingUser(null); fetchUsers(); }} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
 // ---- Invite Staff Modal ----
 function InviteModal({ onClose }: { onClose: () => void }) {
@@ -300,6 +494,10 @@ export default function Staff() {
             ))}
           </TableBody>
         </Table>
+      </div>
+
+      <div className="border-t pt-6">
+        <UserAccountsSection />
       </div>
     </div>
   );

@@ -57,6 +57,7 @@ type NavLeaf = {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   lock?: LockLevel;
+  permission?: string;
 };
 
 type NavGroup = {
@@ -146,29 +147,29 @@ const ALL_SECTIONS: NavSection[] = [
       {
         label: "Staff",
         items: [
-          { name: "Staff List", href: "/staff", icon: Users },
-          { name: "Add Staff", href: "/staff?add=1", icon: UserPlus },
-          { name: "Clock-in / Clock-out", href: "/attendance", icon: Clock, lock: "enterprise" },
-          { name: "Performance Reports", href: "/people/staff-performance", icon: BarChart3, lock: "pro" },
+          { name: "Staff List", href: "/staff", icon: Users, permission: "staff" },
+          { name: "Add Staff", href: "/staff?add=1", icon: UserPlus, permission: "staff" },
+          { name: "Clock-in / Clock-out", href: "/attendance", icon: Clock, lock: "enterprise", permission: "attendance" },
+          { name: "Performance Reports", href: "/people/staff-performance", icon: BarChart3, lock: "pro", permission: "staff" },
         ],
       },
       {
         label: "Customers",
         items: [
-          { name: "Customer List", href: "/customers", icon: UserCheck },
-          { name: "Add Customer", href: "/customers?add=1", icon: UserPlus },
-          { name: "Unpaid Balances", href: "/unpaid", icon: AlertTriangle },
-          { name: "Loyalty / Discounts", href: "/people/loyalty", icon: Star, lock: "enterprise" },
-          { name: "Customer Reports", href: "/people/customer-reports", icon: BarChart3, lock: "pro" },
+          { name: "Customer List", href: "/customers", icon: UserCheck, permission: "customers" },
+          { name: "Add Customer", href: "/customers?add=1", icon: UserPlus, permission: "customers" },
+          { name: "Unpaid Balances", href: "/unpaid", icon: AlertTriangle, permission: "customers" },
+          { name: "Loyalty / Discounts", href: "/people/loyalty", icon: Star, lock: "enterprise", permission: "customers" },
+          { name: "Customer Reports", href: "/people/customer-reports", icon: BarChart3, lock: "pro", permission: "customers" },
         ],
       },
       {
         label: "Suppliers",
         items: [
-          { name: "Supplier List", href: "/suppliers", icon: Store },
-          { name: "Add Supplier", href: "/suppliers?add=1", icon: Plus },
-          { name: "Payments", href: "/accounting/payments", icon: Wallet, lock: "pro" },
-          { name: "Performance Reports", href: "/people/supplier-reports", icon: BarChart3, lock: "pro" },
+          { name: "Supplier List", href: "/suppliers", icon: Store, permission: "suppliers" },
+          { name: "Add Supplier", href: "/suppliers?add=1", icon: Plus, permission: "suppliers" },
+          { name: "Payments", href: "/accounting/payments", icon: Wallet, lock: "pro", permission: "accounting" },
+          { name: "Performance Reports", href: "/people/supplier-reports", icon: BarChart3, lock: "pro", permission: "suppliers" },
         ],
       },
     ],
@@ -179,13 +180,13 @@ const ALL_SECTIONS: NavSection[] = [
     label: "Inventory",
     icon: Package,
     items: [
-      { name: "Products", href: "/inventory", icon: Package },
-      { name: "Add Product", href: "/inventory?add=1", icon: Plus },
-      { name: "Categories", href: "/categories", icon: Tags },
-      { name: "Add Category", href: "/categories?add=1", icon: Plus },
-      { name: "Brands", href: "/brands", icon: Tag },
-      { name: "Purchases", href: "/purchases", icon: Truck },
-      { name: "Returns", href: "/returns", icon: Undo },
+      { name: "Products", href: "/inventory", icon: Package, permission: "inventory" },
+      { name: "Add Product", href: "/inventory?add=1", icon: Plus, permission: "inventory" },
+      { name: "Categories", href: "/categories", icon: Tags, permission: "inventory" },
+      { name: "Add Category", href: "/categories?add=1", icon: Plus, permission: "inventory" },
+      { name: "Brands", href: "/brands", icon: Tag, permission: "brands" },
+      { name: "Purchases", href: "/purchases", icon: Truck, permission: "purchases" },
+      { name: "Returns", href: "/returns", icon: Undo, permission: "returns" },
     ],
   },
   {
@@ -194,8 +195,8 @@ const ALL_SECTIONS: NavSection[] = [
     label: "Sales",
     icon: ShoppingCart,
     items: [
-      { name: "New Sale", href: "/sales/new", icon: PlusCircle },
-      { name: "Sales History", href: "/sales", icon: Receipt },
+      { name: "New Sale", href: "/sales/new", icon: PlusCircle, permission: "pos" },
+      { name: "Sales History", href: "/sales", icon: Receipt, permission: "sales" },
     ],
   },
   {
@@ -222,25 +223,25 @@ const ALL_SECTIONS: NavSection[] = [
       {
         label: "Expenses",
         items: [
-          { name: "Expense List", href: "/expenses", icon: Receipt },
-          { name: "Add Expense", href: "/expenses?add=1", icon: Plus },
-          { name: "Expense Reports", href: "/accounting/expense-reports", icon: BarChart3, lock: "pro" },
+          { name: "Expense List", href: "/expenses", icon: Receipt, permission: "expenses" },
+          { name: "Add Expense", href: "/expenses?add=1", icon: Plus, permission: "expenses" },
+          { name: "Expense Reports", href: "/accounting/expense-reports", icon: BarChart3, lock: "pro", permission: "expenses" },
         ],
       },
       {
         label: "Payments",
         items: [
-          { name: "Record Payment", href: "/accounting/payments?add=1", icon: PlusCircle },
-          { name: "Payment History", href: "/accounting/payments", icon: Wallet },
-          { name: "Payment Reports", href: "/accounting/payment-reports", icon: BarChart3, lock: "pro" },
+          { name: "Record Payment", href: "/accounting/payments?add=1", icon: PlusCircle, permission: "accounting" },
+          { name: "Payment History", href: "/accounting/payments", icon: Wallet, permission: "accounting" },
+          { name: "Payment Reports", href: "/accounting/payment-reports", icon: BarChart3, lock: "pro", permission: "accounting" },
         ],
       },
       {
         label: "Financial Reports",
         items: [
-          { name: "Profit & Loss", href: "/accounting/profit-loss", icon: TrendingUp },
-          { name: "Balance Sheet", href: "/accounting/balance-sheet", icon: Scale, lock: "enterprise" },
-          { name: "Cash Flow", href: "/accounting/cash-flow", icon: ArrowLeftRight, lock: "pro" },
+          { name: "Profit & Loss", href: "/accounting/profit-loss", icon: TrendingUp, permission: "accounting" },
+          { name: "Balance Sheet", href: "/accounting/balance-sheet", icon: Scale, lock: "enterprise", permission: "accounting" },
+          { name: "Cash Flow", href: "/accounting/cash-flow", icon: ArrowLeftRight, lock: "pro", permission: "accounting" },
         ],
       },
     ],
@@ -253,6 +254,47 @@ const ALL_SECTIONS: NavSection[] = [
     href: "/reports",
   },
 ];
+
+// ─── Permission filter ─────────────────────────────────────────────────────────
+
+// Maps flat section ids → permission key required
+const FLAT_SECTION_PERMISSIONS: Record<string, string> = {
+  dashboard: "dashboard",
+  reports: "reports",
+  "payment-hub": "payment_hub",
+  sms: "sms",
+};
+
+function filterSectionsForPermissions(sections: NavSection[], permissions: string[], isAdmin: boolean): NavSection[] {
+  if (isAdmin) return sections;
+  const hasPerm = (p: string) => permissions.includes(p);
+
+  return sections.flatMap((section): NavSection[] => {
+    if (section.kind === "flat") {
+      const perm = FLAT_SECTION_PERMISSIONS[section.id];
+      if (perm && !hasPerm(perm)) return [];
+      return [section];
+    }
+
+    if (section.items) {
+      const filtered = section.items.filter(item => !item.permission || hasPerm(item.permission));
+      if (filtered.length === 0) return [];
+      return [{ ...section, items: filtered }];
+    }
+
+    if (section.groups) {
+      const filteredGroups = section.groups.flatMap((group): NavGroup[] => {
+        const filteredItems = group.items.filter(item => !item.permission || hasPerm(item.permission));
+        if (filteredItems.length === 0) return [];
+        return [{ ...group, items: filteredItems }];
+      });
+      if (filteredGroups.length === 0) return [];
+      return [{ ...section, groups: filteredGroups }];
+    }
+
+    return [section];
+  });
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -369,11 +411,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const businessType = user?.businessType as BusinessType | undefined;
   const btConfig = businessType ? BUSINESS_TYPES[businessType] : undefined;
+  const userPermissions = user?.permissions ?? [];
 
-  const SECTIONS = useMemo(
-    () => filterSectionsForBusiness(ALL_SECTIONS, businessType),
-    [businessType]
-  );
+  const SECTIONS = useMemo(() => {
+    const byBusiness = filterSectionsForBusiness(ALL_SECTIONS, businessType);
+    return filterSectionsForPermissions(byBusiness, userPermissions, isAdmin);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessType, isAdmin, JSON.stringify(userPermissions)]);
 
   // Sections that start open: those whose child is currently active
   const [openSections, setOpenSections] = useState<Set<string>>(() => {

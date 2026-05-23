@@ -82,15 +82,14 @@ async function formatPurchaseDetail(p: typeof purchasesTable.$inferSelect) {
 }
 
 router.get("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const q = ListPurchasesQueryParams.safeParse(req.query);
-  const filters: SQL[] = [];
+  const filters: SQL[] = [eq(purchasesTable.storeId, storeId)];
   if (q.success) {
     if (q.data.supplierId) filters.push(eq(purchasesTable.supplierId, q.data.supplierId));
     if (q.data.status) filters.push(eq(purchasesTable.status, q.data.status));
   }
-  const rows = filters.length
-    ? await db.select().from(purchasesTable).where(and(...filters)).orderBy(purchasesTable.createdAt)
-    : await db.select().from(purchasesTable).orderBy(purchasesTable.createdAt);
+  const rows = await db.select().from(purchasesTable).where(and(...filters)).orderBy(purchasesTable.createdAt);
 
   const supplierIds = [...new Set(rows.map(r => r.supplierId))];
   const supplierMap = new Map<number, string>();
@@ -121,7 +120,9 @@ router.post("/", async (req, res) => {
   for (const item of items) totalAmount += item.quantity * item.unitCost;
 
   const orderNumber = generateOrderNumber();
+  const storeId = req.user!.storeId;
   const [purchase] = await db.insert(purchasesTable).values({
+    storeId,
     orderNumber,
     supplierId,
     totalAmount: String(totalAmount),
@@ -145,14 +146,17 @@ router.post("/", async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const p = GetPurchaseParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
-  const [purchase] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, p.data.id));
+  const [purchase] = await db.select().from(purchasesTable)
+    .where(and(eq(purchasesTable.id, p.data.id), eq(purchasesTable.storeId, storeId)));
   if (!purchase) return res.status(404).json({ error: "Not found" });
   return res.json(await formatPurchaseDetail(purchase));
 });
 
 router.patch("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const p = UpdatePurchaseParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
   const parsed = UpdatePurchaseBody.safeParse(req.body);
@@ -161,7 +165,9 @@ router.patch("/:id", async (req, res) => {
   const updateData: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.expectedDate) updateData.expectedDate = new Date(parsed.data.expectedDate);
 
-  const [purchase] = await db.update(purchasesTable).set(updateData).where(eq(purchasesTable.id, p.data.id)).returning();
+  const [purchase] = await db.update(purchasesTable).set(updateData)
+    .where(and(eq(purchasesTable.id, p.data.id), eq(purchasesTable.storeId, storeId)))
+    .returning();
   if (!purchase) return res.status(404).json({ error: "Not found" });
 
   // When status → received, add stock for tracked products only
@@ -193,8 +199,9 @@ router.patch("/:id", async (req, res) => {
 
 // GET /api/purchases/supplier-ledger — suppliers with outstanding unpaid purchase balances
 router.get("/supplier-ledger", async (req, res) => {
+  const storeId = req.user!.storeId;
   const unpaid = await db.select().from(purchasesTable)
-    .where(sql`CAST(${purchasesTable.amountPaid} AS NUMERIC) < CAST(${purchasesTable.totalAmount} AS NUMERIC)`)
+    .where(and(eq(purchasesTable.storeId, storeId), sql`CAST(${purchasesTable.amountPaid} AS NUMERIC) < CAST(${purchasesTable.totalAmount} AS NUMERIC)`))
     .orderBy(purchasesTable.createdAt);
 
   if (!unpaid.length) return res.json([]);

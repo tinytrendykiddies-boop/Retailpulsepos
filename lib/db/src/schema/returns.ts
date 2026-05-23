@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const returnsTable = pgTable("returns", {
   id: serial("id").primaryKey(),
+  storeId: integer("store_id").notNull().default(1),
   saleId: integer("sale_id").notNull(),
   type: text("type").notNull().default("refund"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),

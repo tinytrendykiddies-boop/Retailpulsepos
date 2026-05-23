@@ -2,6 +2,7 @@ import { pgTable, serial, text, timestamp, integer, numeric } from "drizzle-orm/
 
 export const customersTable = pgTable("customers", {
   id: serial("id").primaryKey(),
+  storeId: integer("store_id").notNull().default(1),
   name: text("name").notNull(),
   email: text("email"),
   phone: text("phone"),

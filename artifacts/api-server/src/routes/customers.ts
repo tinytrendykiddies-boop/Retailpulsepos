@@ -20,8 +20,11 @@ function fmt(r: typeof customersTable.$inferSelect, totalSpend?: number) {
 }
 
 router.get("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const { search } = req.query;
-  let rows = await db.select().from(customersTable).orderBy(customersTable.name);
+  let rows = await db.select().from(customersTable)
+    .where(eq(customersTable.storeId, storeId))
+    .orderBy(customersTable.name);
   if (search) {
     const q = (search as string).toLowerCase();
     rows = rows.filter(r => r.name.toLowerCase().includes(q) || (r.phone ?? "").includes(q) || (r.email ?? "").toLowerCase().includes(q));
@@ -30,9 +33,11 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const { name, email, phone, address, notes, discountRate } = req.body;
   if (!name) return res.status(400).json({ error: "Name is required" });
   const [row] = await db.insert(customersTable).values({
+    storeId,
     name,
     email: email || null,
     phone: phone || null,
@@ -44,6 +49,7 @@ router.post("/", async (req, res) => {
 });
 
 router.patch("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const id = Number(req.params.id);
   const { name, email, phone, address, notes, discountRate, loyaltyPoints } = req.body;
   const updates: Record<string, unknown> = {};
@@ -54,21 +60,26 @@ router.patch("/:id", async (req, res) => {
   if (notes !== undefined) updates.notes = notes || null;
   if (discountRate !== undefined) updates.discountRate = String(Number(discountRate));
   if (loyaltyPoints !== undefined) updates.loyaltyPoints = Number(loyaltyPoints);
-  const [row] = await db.update(customersTable).set(updates).where(eq(customersTable.id, id)).returning();
+  const [row] = await db.update(customersTable).set(updates)
+    .where(and(eq(customersTable.id, id), eq(customersTable.storeId, storeId)))
+    .returning();
   if (!row) return res.status(404).json({ error: "Not found" });
   return res.json(fmt(row));
 });
 
 router.delete("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const id = Number(req.params.id);
-  await db.delete(customersTable).where(eq(customersTable.id, id));
+  await db.delete(customersTable).where(and(eq(customersTable.id, id), eq(customersTable.storeId, storeId)));
   return res.json({ success: true });
 });
 
 // GET /api/customers/unpaid — customers with outstanding credit balances
 router.get("/unpaid", async (req, res) => {
+  const storeId = req.user!.storeId;
   const creditSales = await db.select().from(salesTable)
     .where(and(
+      eq(salesTable.storeId, storeId),
       isNotNull(salesTable.customerId),
       isNotNull(salesTable.amountPaid),
       sql`CAST(${salesTable.amountPaid} AS NUMERIC) < CAST(${salesTable.totalAmount} AS NUMERIC)`
@@ -109,7 +120,10 @@ router.get("/unpaid", async (req, res) => {
 });
 
 router.get("/reports", async (req, res) => {
-  const customers = await db.select().from(customersTable).orderBy(customersTable.createdAt);
+  const storeId = req.user!.storeId;
+  const customers = await db.select().from(customersTable)
+    .where(eq(customersTable.storeId, storeId))
+    .orderBy(customersTable.createdAt);
   const totalCustomers = customers.length;
   const withDiscount = customers.filter(c => Number(c.discountRate) > 0).length;
   const totalLoyaltyPoints = customers.reduce((s, c) => s + c.loyaltyPoints, 0);

@@ -61,17 +61,16 @@ async function formatSaleDetail(sale: typeof salesTable.$inferSelect) {
 }
 
 router.get("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const q = ListSalesQueryParams.safeParse(req.query);
-  const filters: SQL[] = [];
+  const filters: SQL[] = [eq(salesTable.storeId, storeId)];
   if (q.success) {
     if (q.data.startDate) filters.push(gte(salesTable.createdAt, new Date(q.data.startDate)));
     if (q.data.endDate) filters.push(lte(salesTable.createdAt, new Date(q.data.endDate)));
     if (q.data.staffId) filters.push(eq(salesTable.staffId, q.data.staffId));
     if (q.data.status) filters.push(eq(salesTable.status, q.data.status));
   }
-  const rows = filters.length
-    ? await db.select().from(salesTable).where(and(...filters)).orderBy(salesTable.createdAt)
-    : await db.select().from(salesTable).orderBy(salesTable.createdAt);
+  const rows = await db.select().from(salesTable).where(and(...filters)).orderBy(salesTable.createdAt);
 
   const staffIds = [...new Set(rows.map(r => r.staffId).filter(Boolean) as number[])];
   const staffMap = new Map<number, string>();
@@ -103,6 +102,7 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
+  const storeId = req.user!.storeId;
   const parsed = CreateSaleBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 
@@ -117,12 +117,12 @@ router.post("/", async (req, res) => {
   const totalAmount = subtotal - discount + tax;
   const receiptNumber = generateReceiptNumber();
 
-  // For credit sales: track amountPaid; for other methods: null (fully paid, no tracking needed)
   const amountPaid = paymentMethod === "credit"
     ? String(rawAmountPaid !== undefined ? Number(rawAmountPaid) : 0)
     : null;
 
   const [sale] = await db.insert(salesTable).values({
+    storeId,
     receiptNumber,
     staffId: staffId ?? null,
     customerId,
@@ -181,9 +181,11 @@ router.patch("/:id/payment", async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const p = GetSaleParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
-  const [sale] = await db.select().from(salesTable).where(eq(salesTable.id, p.data.id));
+  const [sale] = await db.select().from(salesTable)
+    .where(and(eq(salesTable.id, p.data.id), eq(salesTable.storeId, storeId)));
   if (!sale) return res.status(404).json({ error: "Not found" });
   return res.json(await formatSaleDetail(sale));
 });
