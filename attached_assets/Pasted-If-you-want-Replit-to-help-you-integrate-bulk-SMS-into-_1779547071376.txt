@@ -1,0 +1,43 @@
+If you want **Replit** to help you integrate bulk SMS into RetailPulsePOS, here’s exactly what you should ask them to do — framed in developer‑friendly terms so they can implement it smoothly:
+
+---
+
+## 📌 What to Ask Replit Developers
+
+- **SMS Gateway Integration**  
+  - Connect RetailPulsePOS to a Nigerian SMS provider (e.g., Termii, Infobip, Africa’s Talking).  
+  - Use their **API** to send messages directly from the POS dashboard.  
+  - Support **custom sender IDs** so merchants can send SMS under their brand name.  
+
+- **POS Dashboard Add‑on**  
+  - Add a **“Send SMS” button** in the Pro and Enterprise dashboards.  
+  - Allow merchants to select customers (from their POS database) and send bulk SMS.  
+  - Include templates (e.g., “Promo Alert”, “Receipt Confirmation”, “Loyalty Points”).  
+
+- **Subscription Control**  
+  - Restrict SMS features to **Pro and Enterprise plans only**.  
+  - Bundle SMS credits (e.g., 500/month for Pro, 2000/month for Enterprise).  
+  - Add a **top‑up option** for extra SMS at ₦3 per message.  
+
+- **Reporting & Analytics**  
+  - Show merchants how many SMS were sent, delivered, and failed.  
+  - Track SMS usage against their monthly bundle.  
+  - Provide exportable logs for compliance.  
+
+- **Scalability & Security**  
+  - Ensure messages queue properly during high volume.  
+  - Secure API keys and sender ID registration.  
+  - Add error handling (e.g., retry failed SMS).  
+
+---
+
+## 🚀 How to Phrase It to Replit
+You can tell them something like:
+
+> “I want RetailPulsePOS to integrate bulk SMS via a Nigerian SMS gateway API. The system should allow merchants to send branded SMS (with their store name as sender ID) directly from the POS dashboard. This feature should be restricted to Pro and Enterprise plans, with bundled credits and top‑up options. Please also add reporting for SMS usage and delivery status.”
+
+---
+
+👉 This way, Replit knows exactly what features to build, how to scope them, and which APIs to connect.  
+
+Would you like me to **list the top Nigerian SMS gateway providers with pricing and sender ID rules** so you can pick the best one to tell Replit to integrate?
