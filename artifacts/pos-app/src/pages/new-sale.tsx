@@ -8,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight } from "lucide-react";
+import { Link } from "wouter";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -95,6 +96,30 @@ export default function NewSale() {
       setSubmitting(false);
     }
   };
+
+  if (!loadingProducts && products?.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center space-y-4 max-w-sm">
+          <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto">
+            <Package className="w-8 h-8 text-muted-foreground/50" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold">No products yet</h2>
+            <p className="text-muted-foreground text-sm mt-1">
+              You need to add at least one product to your inventory before you can make a sale.
+            </p>
+          </div>
+          <Link href="/inventory?add=1">
+            <button className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:bg-primary/90 transition-colors">
+              <Plus className="w-4 h-4" /> Add Your First Product <ArrowRight className="w-4 h-4" />
+            </button>
+          </Link>
+          <p className="text-xs text-muted-foreground/60">You'll be brought back here once products are added.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (completed) {
     return (

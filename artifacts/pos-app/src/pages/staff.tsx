@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy, Users } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -265,7 +265,23 @@ export default function Staff() {
             {isLoading ? (
               <TableRow><TableCell colSpan={5} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : (staffList as any[])?.length === 0 ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No staff yet. Add your first team member.</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={5} className="py-16">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                      <Users className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">No team members yet</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">Add staff so they can process sales and you can track performance.</p>
+                    </div>
+                    <Button size="sm" className="gap-2 mt-1" onClick={() => setIsCreateOpen(true)}>
+                      <UserPlus className="w-4 h-4" /> Add First Team Member
+                    </Button>
+                    <p className="text-xs text-muted-foreground/60">💡 Each staff member gets their own PIN for the POS</p>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : (staffList as any[])?.map((s: any) => (
               <TableRow key={s.id}>
                 <TableCell className="font-medium">{s.name}</TableCell>

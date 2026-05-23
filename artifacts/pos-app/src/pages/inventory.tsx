@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import { ProductForm, PRODUCT_FORM_DEFAULTS, type ProductFormValues } from "@/components/product-form";
@@ -408,7 +408,23 @@ export default function Inventory() {
             {isLoading ? (
               <TableRow><TableCell colSpan={8} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : products?.length === 0 ? (
-              <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No products found</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={8} className="py-16">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                      <Package className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">No products yet</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">Add your first product to start tracking inventory and making sales.</p>
+                    </div>
+                    <Button size="sm" className="gap-2 mt-1" onClick={() => setIsCreateOpen(true)}>
+                      <Plus className="w-4 h-4" /> Add Your First Product
+                    </Button>
+                    <p className="text-xs text-muted-foreground/60">💡 Tip: Add a category first to keep products organised</p>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : products?.map(p => (
               <TableRow key={p.id}>
                 <TableCell className="font-medium">{p.name}</TableCell>

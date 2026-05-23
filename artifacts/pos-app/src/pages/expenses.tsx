@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2, Download } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Download, CreditCard } from "lucide-react";
 import * as XLSX from "xlsx";
 import { format } from "date-fns";
 
@@ -187,7 +187,23 @@ export default function Expenses() {
             {isLoading ? (
               <TableRow><TableCell colSpan={6} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : expenses?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No expenses recorded</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={6} className="py-16">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                      <CreditCard className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">No expenses recorded</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">Track business spending to see accurate profit & loss on your reports.</p>
+                    </div>
+                    <Button size="sm" className="gap-2 mt-1" onClick={() => setIsCreateOpen(true)}>
+                      <Plus className="w-4 h-4" /> Record First Expense
+                    </Button>
+                    <p className="text-xs text-muted-foreground/60">💡 Categorise expenses to get a breakdown in your P&L report</p>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : [...(expenses || [])].reverse().map(e => (
               <TableRow key={e.id}>
                 <TableCell className="font-medium">{e.title}</TableCell>

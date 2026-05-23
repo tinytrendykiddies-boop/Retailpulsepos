@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Plus, Pencil, Trash2, Users, UserCheck, Star } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, Users, UserCheck, Star, UserPlus } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const QK = ["customers"];
@@ -146,7 +146,23 @@ export default function Customers() {
             {isLoading ? (
               <TableRow><TableCell colSpan={6} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : !customers?.length ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No customers yet — add your first one</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={6} className="py-16">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                      <Users className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">No customers yet</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">Add customers to track credit sales, loyalty points, and send them SMS.</p>
+                    </div>
+                    <Button size="sm" className="gap-2 mt-1" onClick={() => { setEditId(null); setForm(EMPTY_FORM); setIsOpen(true); }}>
+                      <UserPlus className="w-4 h-4" /> Add First Customer
+                    </Button>
+                    <p className="text-xs text-muted-foreground/60">💡 Add a phone number to reach them via Bulk SMS</p>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : customers.map((c: any) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">{c.name}</TableCell>

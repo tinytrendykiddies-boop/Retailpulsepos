@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Receipt, Download, Printer, Share2 } from "lucide-react";
+import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -352,7 +352,25 @@ export default function Sales() {
             {isLoading ? (
               <TableRow><TableCell colSpan={7} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : sales?.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No sales recorded yet</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={7} className="py-16">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                      <Receipt className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">No sales yet</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">Record your first sale to start tracking revenue.</p>
+                    </div>
+                    <Link href="/sales/new">
+                      <Button size="sm" className="gap-2 mt-1">
+                        <ShoppingCart className="w-4 h-4" /> Make Your First Sale
+                      </Button>
+                    </Link>
+                    <p className="text-xs text-muted-foreground/60">💡 You need products in inventory before making a sale</p>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : [...(sales || [])].reverse().map(s => (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => setSelectedId(s.id)}>
                 <TableCell className="font-mono text-sm">{s.receiptNumber}</TableCell>

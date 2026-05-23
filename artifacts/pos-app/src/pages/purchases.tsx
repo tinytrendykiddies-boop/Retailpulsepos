@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, Trash2, CheckCircle, Package, PenLine } from "lucide-react";
+import { Loader2, Plus, Trash2, CheckCircle, Package, PenLine, Truck } from "lucide-react";
 import { format } from "date-fns";
 import { useMutation } from "@tanstack/react-query";
 
@@ -254,7 +254,23 @@ export default function Purchases() {
             {isLoading ? (
               <TableRow><TableCell colSpan={6} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : purchases?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No purchase orders yet</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={6} className="py-16">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                      <Truck className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">No purchase orders yet</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">Create a purchase order to track stock coming in from suppliers.</p>
+                    </div>
+                    <Button size="sm" className="gap-2 mt-1" onClick={() => setIsCreateOpen(true)}>
+                      <Plus className="w-4 h-4" /> Create First Purchase Order
+                    </Button>
+                    <p className="text-xs text-muted-foreground/60">💡 Add your suppliers first so you can select them here</p>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : [...(purchases || [])].reverse().map(p => (
               <TableRow key={p.id}>
                 <TableCell className="font-mono text-sm">{p.orderNumber}</TableCell>

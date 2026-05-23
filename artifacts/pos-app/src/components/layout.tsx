@@ -435,11 +435,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Trial banner */}
-        {store?.subscriptionStatus === "trial" && trialDaysLeft <= 3 && (
-          <div className="mx-3 mt-3 px-3 py-2 bg-amber-500/20 border border-amber-500/30 rounded-md text-xs text-amber-300 flex items-center gap-2 flex-shrink-0">
-            <AlertTriangle className="w-3 h-3 flex-shrink-0" />
-            <span>{trialDaysLeft === 0 ? "Trial expires today!" : `${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left in trial`}</span>
-          </div>
+        {store?.subscriptionStatus === "trial" && (
+          <Link href="/subscribe" className="mx-3 mt-3 block flex-shrink-0">
+            <div className={`px-3 py-2 rounded-md text-xs flex items-center gap-2 transition-colors hover:opacity-90 ${
+              trialDaysLeft <= 3
+                ? "bg-red-500/20 border border-red-500/30 text-red-300"
+                : "bg-indigo-500/15 border border-indigo-500/25 text-indigo-300"
+            }`}>
+              <AlertTriangle className="w-3 h-3 flex-shrink-0" />
+              <span className="flex-1">
+                {trialDaysLeft === 0
+                  ? "Trial expires today — upgrade now"
+                  : trialDaysLeft <= 3
+                  ? `${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left — upgrade now`
+                  : `${trialDaysLeft} days left in trial`}
+              </span>
+            </div>
+          </Link>
         )}
 
         {/* Scrollable nav */}
