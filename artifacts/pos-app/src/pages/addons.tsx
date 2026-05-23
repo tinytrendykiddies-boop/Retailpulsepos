@@ -116,12 +116,13 @@ export default function Addons() {
             </thead>
             <tbody>
               {[
-                ["Product Limit", "1,000", "1,500", "Unlimited"],
+                ["Product Limit", "1,500", "2,500", "Unlimited"],
                 ["Sales & Inventory", "✓", "✓", "✓"],
                 ["Purchases & Expenses", "✓", "✓", "✓"],
+                ["P&L Reports", "✓", "✓", "✓"],
                 ["Basic Reports", "✓", "✓", "✓"],
-                ["Bulk CSV/Excel Import", "50 products", "50 products", "Unlimited"],
-                ["P&L Analytics", "—", "✓", "✓"],
+                ["CSV/Excel Import Limit", "1,500 products", "2,500 products", "Unlimited"],
+                ["P&L Export (Excel/PDF)", "—", "✓", "✓"],
                 ["Staff Accounts", "1", "5", "Unlimited"],
                 ["Attendance Tracking", "—", "—", "✓"],
                 ["Checklist Management", "—", "—", "✓"],

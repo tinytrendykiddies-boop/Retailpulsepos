@@ -7,7 +7,7 @@ const router = Router();
 
 const PLAN_LIMITS: Record<string, number> = {
   basic: 1500,
-  pro: 2000,
+  pro: 2500,
   enterprise: Infinity,
   trial: Infinity,
 };
@@ -97,10 +97,10 @@ router.post("/import", async (req, res) => {
     return res.status(400).json({ error: "products[] array required" });
   }
 
-  const maxBatch = plan === "enterprise" ? Infinity : 50;
-  if (!isFinite(maxBatch) ? false : products.length > maxBatch) {
+  const maxBatch = PLAN_LIMITS[plan] ?? 1500;
+  if (isFinite(maxBatch) && products.length > maxBatch) {
     return res.status(403).json({
-      error: `Your plan allows importing up to ${maxBatch} products at a time. Upgrade to Enterprise for unlimited bulk import.`,
+      error: `Your ${plan} plan allows importing up to ${maxBatch} products at a time.`,
     });
   }
 

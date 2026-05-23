@@ -221,7 +221,7 @@ const ALL_SECTIONS: NavSection[] = [
       {
         label: "Financial Reports",
         items: [
-          { name: "Profit & Loss", href: "/accounting/profit-loss", icon: TrendingUp, lock: "pro" },
+          { name: "Profit & Loss", href: "/accounting/profit-loss", icon: TrendingUp },
           { name: "Balance Sheet", href: "/accounting/balance-sheet", icon: Scale, lock: "enterprise" },
           { name: "Cash Flow", href: "/accounting/cash-flow", icon: ArrowLeftRight, lock: "pro" },
         ],

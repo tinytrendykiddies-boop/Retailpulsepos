@@ -26,6 +26,7 @@ export default function Reports() {
   const { data: expBreakdown, isLoading: loadingExp } = useGetExpenseBreakdown();
   const { data: salesChart } = useGetSalesChart();
   const isEnterprise = store?.plan === "enterprise";
+  const isPro = store?.plan === "pro" || isEnterprise;
 
   const plChartData = pl ? [
     { name: "Revenue", value: pl.revenue, fill: 'hsl(var(--chart-1))' },
@@ -121,7 +122,7 @@ export default function Reports() {
               <SelectItem value="year">Last Year</SelectItem>
             </SelectContent>
           </Select>
-          {isEnterprise ? (
+          {isPro ? (
             <div className="flex gap-2">
               <Button variant="outline" size="sm" className="gap-1" onClick={exportExcel} disabled={!pl}>
                 <FileSpreadsheet className="w-4 h-4" /> Excel
@@ -131,7 +132,7 @@ export default function Reports() {
               </Button>
             </div>
           ) : (
-            <Button variant="outline" size="sm" className="gap-1 opacity-60 cursor-not-allowed" disabled title="Enterprise only">
+            <Button variant="outline" size="sm" className="gap-1 opacity-60 cursor-not-allowed" disabled title="Pro plan required to export">
               <Crown className="w-4 h-4 text-amber-500" /> Export
             </Button>
           )}
@@ -262,7 +263,7 @@ export default function Reports() {
           <div>
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               Advanced Analytics
-              {!isEnterprise && <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Crown className="w-3 h-3" /> Enterprise</span>}
+              {!isEnterprise && <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Crown className="w-3 h-3" /> Enterprise only</span>}
             </h2>
             <EnterpriseGate feature="Advanced Analytics" description="Deep-dive revenue forecasting, product performance trends, and customizable insights dashboards.">
               <div className="grid md:grid-cols-2 gap-4">

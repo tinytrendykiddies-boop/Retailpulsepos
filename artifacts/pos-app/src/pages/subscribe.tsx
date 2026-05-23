@@ -14,11 +14,12 @@ const PLANS = [
     price: 7500,
     description: "Perfect for small shops",
     features: [
-      "1,000 product limit",
+      "1,500 product limit",
       "Sales & Inventory",
+      "P&L Reports",
       "Basic Reports",
       "1 Staff Account",
-      "50-product CSV import",
+      "1,500-product CSV import",
     ],
   },
   {
@@ -27,11 +28,11 @@ const PLANS = [
     price: 12000,
     description: "For growing businesses",
     features: [
-      "1,500 product limit",
+      "2,500 product limit",
       "Full POS Features",
       "P&L Analytics",
       "5 Staff Accounts",
-      "50-product CSV import",
+      "2,500-product CSV import",
     ],
     popular: true,
   },
@@ -43,7 +44,7 @@ const PLANS = [
     features: [
       "Unlimited products",
       "Unlimited Staff",
-      "Bulk CSV/Excel Import",
+      "Unlimited CSV/Excel Import",
       "Attendance Tracking",
       "Checklist Management",
       "PDF/Excel Export",

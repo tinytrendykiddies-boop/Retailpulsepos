@@ -20,7 +20,7 @@ const PLANS = [
     price: 7500,
     currency: "NGN",
     description: "Perfect for small shops",
-    features: ["1,000 product limit", "Sales & Inventory", "Basic Reports", "1 Staff Account", "50-product CSV import"],
+    features: ["1,500 product limit", "Sales & Inventory", "P&L Reports", "Basic Reports", "1 Staff Account", "1,500-product CSV import"],
     paystackPlanCode: process.env.PAYSTACK_BASIC_PLAN_CODE || "",
   },
   {
@@ -29,7 +29,7 @@ const PLANS = [
     price: 12000,
     currency: "NGN",
     description: "For growing businesses",
-    features: ["1,500 product limit", "Full POS Features", "P&L Analytics", "5 Staff Accounts", "50-product CSV import"],
+    features: ["2,500 product limit", "Full POS Features", "P&L Analytics", "5 Staff Accounts", "2,500-product CSV import"],
     paystackPlanCode: process.env.PAYSTACK_PRO_PLAN_CODE || "",
   },
   {
@@ -38,7 +38,7 @@ const PLANS = [
     price: 28000,
     currency: "NGN",
     description: "For large operations",
-    features: ["Unlimited products", "Unlimited Staff", "Bulk CSV/Excel Import", "Attendance & Checklists", "PDF/Excel Export", "Advanced Analytics", "Priority Support"],
+    features: ["Unlimited products", "Unlimited Staff", "Unlimited CSV/Excel Import", "Attendance & Checklists", "PDF/Excel Export", "Advanced Analytics", "Priority Support"],
     paystackPlanCode: process.env.PAYSTACK_ENTERPRISE_PLAN_CODE || "",
   },
 ];
