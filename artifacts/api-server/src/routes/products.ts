@@ -148,9 +148,15 @@ router.post("/import", async (req, res) => {
       const categoryName = (p.category || p.Category || p["category name"] || p["Category Name"] || "").toString().trim();
       const categoryId = categoryName ? (categoryNameToId.get(categoryName.toLowerCase()) ?? undefined) : undefined;
 
+      const toStr = (...vals: any[]) => {
+        for (const v of vals) {
+          if (v !== undefined && v !== null && v !== "") return String(v).trim();
+        }
+        return "";
+      };
       const parsed = CreateProductBody.safeParse({
-        name: p.name || p.Name || p["Product Name"] || p["product name"] || p["item name"] || "",
-        sku: p.sku || p.SKU || p.barcode || p.Barcode || p["Product Code"] || p["product code"] || p.code || p.Code || "",
+        name: toStr(p.name, p.Name, p["Product Name"], p["product name"], p["item name"]),
+        sku: toStr(p.sku, p.SKU, p.barcode, p.Barcode, p["Product Code"], p["product code"], p.code, p.Code),
         price: resolveNum("price", "Price", "selling price", "Selling Price", "unit price", "Unit Price", "sale price", "retail price"),
         costPrice: resolveNum("costPrice", "cost_price", "Cost Price", "cost", "Cost", "buying price", "purchase price", "landing cost"),
         stock: resolveNum("stock", "Stock", "quantity", "Quantity", "qty", "Qty", "available"),
