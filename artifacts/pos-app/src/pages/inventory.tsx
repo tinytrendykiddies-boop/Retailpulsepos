@@ -167,7 +167,12 @@ function normaliseColumnNames(row: any): any {
       out.price = val;
     else if (["costprice", "cost price", "cost", "buying price", "purchase price", "buy price", "landing cost"].includes(k))
       out.costPrice = val;
-    else if (["stock", "quantity", "qty", "stock quantity", "available", "available stock", "inventory", "units"].includes(k))
+    else if (["stock", "quantity", "qty", "stock quantity", "available", "available stock",
+               "inventory", "units", "in stock", "on hand", "quantity on hand", "current stock",
+               "opening stock", "closing stock", "pcs", "pieces", "count", "no of units",
+               "number of units", "no of pcs", "no of pieces", "bal", "balance",
+               "stock balance", "remaining", "remaining stock", "total units", "total qty",
+               "total quantity", "unit count", "item count"].includes(k))
       out.stock = val;
     else if (["reorderlevel", "reorder level", "reorder", "min stock", "minimum stock", "min qty"].includes(k))
       out.reorderLevel = val;

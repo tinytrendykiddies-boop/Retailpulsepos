@@ -173,7 +173,14 @@ router.post("/import", async (req, res) => {
         sku: rawSku || autoSku(),
         price: resolveNum("price", "Price", "selling price", "Selling Price", "unit price", "Unit Price", "sale price", "retail price"),
         costPrice: resolveNum("costPrice", "cost_price", "Cost Price", "cost", "Cost", "buying price", "purchase price", "landing cost"),
-        stock: resolveNum("stock", "Stock", "quantity", "Quantity", "qty", "Qty", "available"),
+        stock: resolveNum(
+          "stock", "Stock", "quantity", "Quantity", "qty", "Qty", "available",
+          "in stock", "In Stock", "on hand", "On Hand", "current stock", "Current Stock",
+          "opening stock", "Opening Stock", "pcs", "Pcs", "pieces", "Pieces",
+          "count", "Count", "balance", "Balance", "remaining", "Remaining",
+          "no of units", "No of Units", "number of units", "Number of Units",
+          "total qty", "Total Qty", "total quantity", "Total Quantity"
+        ),
         reorderLevel: resolveNum("reorderLevel", "reorder_level", "Reorder Level", "reorder", "min stock") || 5,
         unit: toStr(p.unit, p.Unit) || "piece",
         brand: toStrOpt(p.brand, p.Brand, p["brand name"], p["Brand Name"]),
