@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, purchasesTable, purchaseItemsTable, suppliersTable, productsTable } from "@workspace/db";
-import { eq, and, SQL } from "drizzle-orm";
+import { eq, and, SQL, sql } from "drizzle-orm";
 import { GetPurchaseParams, UpdatePurchaseParams, UpdatePurchaseBody, ListPurchasesQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -188,6 +188,72 @@ router.patch("/:id", async (req, res) => {
     notes: purchase.notes ?? null,
     expectedDate: purchase.expectedDate ? purchase.expectedDate.toISOString() : null,
     createdAt: purchase.createdAt.toISOString(),
+  });
+});
+
+// GET /api/purchases/supplier-ledger — suppliers with outstanding unpaid purchase balances
+router.get("/supplier-ledger", async (req, res) => {
+  const unpaid = await db.select().from(purchasesTable)
+    .where(sql`CAST(${purchasesTable.amountPaid} AS NUMERIC) < CAST(${purchasesTable.totalAmount} AS NUMERIC)`)
+    .orderBy(purchasesTable.createdAt);
+
+  if (!unpaid.length) return res.json([]);
+
+  const supplierIds = [...new Set(unpaid.map(p => p.supplierId))];
+  const allSuppliers = await Promise.all(
+    supplierIds.map(id => db.select().from(suppliersTable).where(eq(suppliersTable.id, id)))
+  );
+  const supplierMap = new Map(allSuppliers.flat().map(s => [s.id, s]));
+
+  const result = supplierIds.map(supplierId => {
+    const supplier = supplierMap.get(supplierId);
+    const purchases = unpaid.filter(p => p.supplierId === supplierId);
+    const totalOwed = purchases.reduce((sum, p) => sum + (Number(p.totalAmount) - Number(p.amountPaid)), 0);
+    return {
+      supplierId,
+      supplierName: supplier?.name ?? "Unknown",
+      supplierPhone: supplier?.phone ?? null,
+      totalOwed,
+      purchases: purchases.map(p => ({
+        id: p.id,
+        orderNumber: p.orderNumber,
+        totalAmount: Number(p.totalAmount),
+        amountPaid: Number(p.amountPaid),
+        balance: Number(p.totalAmount) - Number(p.amountPaid),
+        status: p.status,
+        date: p.createdAt.toISOString(),
+        notes: p.notes ?? null,
+      })),
+    };
+  }).filter(s => s.totalOwed > 0)
+    .sort((a, b) => b.totalOwed - a.totalOwed);
+
+  return res.json(result);
+});
+
+// POST /api/purchases/:id/pay — record a payment toward a purchase
+router.post("/:id/pay", async (req, res) => {
+  const id = Number(req.params.id);
+  const { amount } = req.body;
+  if (!amount || Number(amount) <= 0) return res.status(400).json({ error: "Amount must be greater than 0" });
+
+  const [purchase] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, id));
+  if (!purchase) return res.status(404).json({ error: "Purchase not found" });
+
+  const currentPaid = Number(purchase.amountPaid);
+  const total = Number(purchase.totalAmount);
+  const newPaid = Math.min(currentPaid + Number(amount), total);
+
+  const [updated] = await db.update(purchasesTable)
+    .set({ amountPaid: String(newPaid) })
+    .where(eq(purchasesTable.id, id))
+    .returning();
+
+  return res.json({
+    id: updated.id,
+    amountPaid: Number(updated.amountPaid),
+    totalAmount: Number(updated.totalAmount),
+    balance: Number(updated.totalAmount) - Number(updated.amountPaid),
   });
 });
 

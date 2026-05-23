@@ -7,6 +7,7 @@ export const purchasesTable = pgTable("purchases", {
   orderNumber: text("order_number").notNull().unique(),
   supplierId: integer("supplier_id").notNull(),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
+  amountPaid: numeric("amount_paid", { precision: 12, scale: 2 }).notNull().default("0"),
   status: text("status").notNull().default("pending"),
   notes: text("notes"),
   expectedDate: timestamp("expected_date"),

@@ -10,6 +10,9 @@ import Dashboard from "@/pages/dashboard";
 import Inventory from "@/pages/inventory";
 import Customers from "@/pages/customers";
 import Unpaid from "@/pages/unpaid";
+import PaymentHub from "@/pages/payment-hub";
+import SupplierLedger from "@/pages/supplier-ledger";
+import FundTransfers from "@/pages/fund-transfers";
 
 import AccountingPayments from "@/pages/accounting-payments";
 import AccountingExpenseReports from "@/pages/accounting-expense-reports";
@@ -147,6 +150,11 @@ function AppRoutes() {
         {/* People — Suppliers */}
         <Route path="/suppliers" component={Suppliers} />
         <Route path="/people/supplier-reports" component={PeopleSupplierReports} />
+
+        {/* Payment Hub */}
+        <Route path="/payment-hub" component={PaymentHub} />
+        <Route path="/supplier-ledger" component={SupplierLedger} />
+        <Route path="/fund-transfers" component={FundTransfers} />
 
         {/* Accounting */}
         <Route path="/expenses" component={Expenses} />

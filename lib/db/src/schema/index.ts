@@ -13,3 +13,4 @@ export * from "./attendance";
 export * from "./checklists";
 export * from "./payments";
 export * from "./customers";
+export * from "./fund-transfers";

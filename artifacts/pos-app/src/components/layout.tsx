@@ -197,6 +197,13 @@ const ALL_SECTIONS: NavSection[] = [
     ],
   },
   {
+    kind: "flat",
+    id: "payment-hub",
+    label: "Payment Hub",
+    icon: Wallet,
+    href: "/payment-hub",
+  },
+  {
     kind: "collapsible",
     id: "accounting",
     label: "Accounting",
