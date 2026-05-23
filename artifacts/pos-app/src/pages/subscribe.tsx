@@ -66,7 +66,7 @@ export default function Subscribe() {
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "quarterly" | "annual">("monthly");
   const [upgraded, setUpgraded] = useState<string | null>(null);
 
   const { data: promo } = useQuery<{ total: number; count: number; remaining: number }>({
@@ -133,6 +133,7 @@ export default function Subscribe() {
     ? Math.ceil((trialEndsAt.getTime() - Date.now()) / 86400000)
     : 0;
 
+  const quarterlyPrice = (monthly: number) => monthly * 3;
   const annualPrice = (monthly: number) => monthly * 10;
   const annualSaving = (monthly: number) => monthly * 2;
   const spotsLeft = promo?.remaining ?? 0;
@@ -217,6 +218,16 @@ export default function Subscribe() {
               Monthly
             </button>
             <button
+              onClick={() => setBillingCycle("quarterly")}
+              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
+                billingCycle === "quarterly"
+                  ? "bg-white text-slate-900 shadow"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Quarterly
+            </button>
+            <button
               onClick={() => setBillingCycle("annual")}
               className={`px-5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                 billingCycle === "annual"
@@ -256,7 +267,10 @@ export default function Subscribe() {
 
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-6 mb-8">
           {PLANS.map(plan => {
-            const displayPrice = billingCycle === "annual" ? annualPrice(plan.price) : plan.price;
+            const displayPrice =
+              billingCycle === "annual" ? annualPrice(plan.price) :
+              billingCycle === "quarterly" ? quarterlyPrice(plan.price) :
+              plan.price;
             const saving = billingCycle === "annual" ? annualSaving(plan.price) : 0;
             const upgradeLabel = billingCycle === "annual" && promoActive ? PLAN_UPGRADE[plan.id] : null;
 
@@ -289,12 +303,17 @@ export default function Subscribe() {
                     <div className="flex items-end gap-1.5">
                       <span className="text-3xl font-bold">₦{displayPrice.toLocaleString("en-NG")}</span>
                       <span className="text-muted-foreground text-sm pb-0.5">
-                        {billingCycle === "annual" ? "/year" : "/month"}
+                        {billingCycle === "annual" ? "/year" : billingCycle === "quarterly" ? "/quarter" : "/month"}
                       </span>
                     </div>
                     {billingCycle === "annual" && (
                       <p className="text-emerald-600 text-xs mt-1 font-medium">
                         Save ₦{saving.toLocaleString("en-NG")}/year · 2 months free
+                      </p>
+                    )}
+                    {billingCycle === "quarterly" && (
+                      <p className="text-slate-400 text-xs mt-1">
+                        ₦{plan.price.toLocaleString("en-NG")}/mo · billed every 3 months
                       </p>
                     )}
                   </div>
@@ -326,6 +345,8 @@ export default function Subscribe() {
                       ? <><Crown className="w-4 h-4 mr-1" /> Subscribe</>
                       : billingCycle === "annual"
                       ? "Subscribe Annually"
+                      : billingCycle === "quarterly"
+                      ? "Subscribe Quarterly"
                       : "Subscribe with Paystack"}
                   </Button>
                 </CardContent>
@@ -335,7 +356,7 @@ export default function Subscribe() {
         </div>
 
         <div className="text-center text-slate-400 text-sm">
-          Secure payments powered by Paystack · {billingCycle === "annual" ? "Billed once per year" : "Cancel anytime"}
+          Secure payments powered by Paystack · {billingCycle === "annual" ? "Billed once per year" : billingCycle === "quarterly" ? "Billed every 3 months" : "Cancel anytime"}
         </div>
       </div>
     </div>

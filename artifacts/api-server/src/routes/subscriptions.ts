@@ -6,6 +6,19 @@ import { requireAuth } from "../middleware/auth";
 const router = Router();
 
 const ANNUAL_MULTIPLIER = 10;
+const QUARTERLY_MULTIPLIER = 3;
+
+function getCycleMultiplier(cycle: string): number {
+  if (cycle === "annual") return ANNUAL_MULTIPLIER;
+  if (cycle === "quarterly") return QUARTERLY_MULTIPLIER;
+  return 1;
+}
+
+function addCyclePeriod(date: Date, cycle: string): void {
+  if (cycle === "annual") date.setFullYear(date.getFullYear() + 1);
+  else if (cycle === "quarterly") date.setMonth(date.getMonth() + 3);
+  else date.setMonth(date.getMonth() + 1);
+}
 
 const PLAN_UPGRADE: Record<string, string> = {
   basic: "pro",
@@ -107,8 +120,7 @@ router.post("/initialize", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Paystack not configured" });
   }
 
-  const isAnnual = billingCycle === "annual";
-  const amount = isAnnual ? plan.price * ANNUAL_MULTIPLIER : plan.price;
+  const amount = plan.price * getCycleMultiplier(billingCycle);
 
   try {
     const body: Record<string, unknown> = {
@@ -125,7 +137,7 @@ router.post("/initialize", requireAuth, async (req, res) => {
     };
 
     // Only attach recurring plan code for monthly subscriptions
-    if (!isAnnual && plan.paystackPlanCode) {
+    if (billingCycle === "monthly" && plan.paystackPlanCode) {
       body.plan = plan.paystackPlanCode;
     }
 
@@ -171,18 +183,13 @@ router.get("/verify/:reference", requireAuth, async (req, res) => {
     const plan = PLANS.find(p => p.id === planId);
     if (!plan) return res.status(400).json({ error: "Invalid plan in payment metadata" });
 
-    const isAnnual = billingCycle === "annual";
     const startsAt = new Date();
     const endsAt = new Date(startsAt);
-    if (isAnnual) {
-      endsAt.setFullYear(endsAt.getFullYear() + 1);
-    } else {
-      endsAt.setMonth(endsAt.getMonth() + 1);
-    }
+    addCyclePeriod(endsAt, billingCycle);
 
-    // First-100 annual upgrade: if annual + among first 100, bump to next plan
+    // First-100 annual upgrade: annual only
     let effectivePlan = planId as string;
-    if (isAnnual) {
+    if (billingCycle === "annual") {
       const annualCount = await countAnnualSubscribers();
       if (annualCount < 100) {
         effectivePlan = PLAN_UPGRADE[planId] ?? planId;
@@ -194,7 +201,7 @@ router.get("/verify/:reference", requireAuth, async (req, res) => {
       plan: effectivePlan,
       billingCycle,
       status: "active",
-      amount: String(isAnnual ? plan.price * ANNUAL_MULTIPLIER : plan.price),
+      amount: String(plan.price * getCycleMultiplier(billingCycle)),
       paystackReference: String(reference),
       paystackSubscriptionCode: data.data.subscription_code ? String(data.data.subscription_code) : null,
       startsAt,
@@ -240,17 +247,12 @@ router.post("/webhook", async (req, res) => {
     const plan = PLANS.find(p => p.id === planId);
 
     if (plan) {
-      const isAnnual = billingCycle === "annual";
       const startsAt = new Date();
       const endsAt = new Date(startsAt);
-      if (isAnnual) {
-        endsAt.setFullYear(endsAt.getFullYear() + 1);
-      } else {
-        endsAt.setMonth(endsAt.getMonth() + 1);
-      }
+      addCyclePeriod(endsAt, billingCycle);
 
       let effectivePlan = planId;
-      if (isAnnual) {
+      if (billingCycle === "annual") {
         const annualCount = await countAnnualSubscribers();
         if (annualCount < 100) {
           effectivePlan = PLAN_UPGRADE[planId] ?? planId;
@@ -262,7 +264,7 @@ router.post("/webhook", async (req, res) => {
         plan: effectivePlan,
         billingCycle,
         status: "active",
-        amount: String(isAnnual ? plan.price * ANNUAL_MULTIPLIER : plan.price),
+        amount: String(plan.price * getCycleMultiplier(billingCycle)),
         paystackReference: event.data.reference,
         startsAt,
         endsAt,
