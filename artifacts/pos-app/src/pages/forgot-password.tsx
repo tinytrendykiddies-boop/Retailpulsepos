@@ -12,6 +12,7 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [fallbackLink, setFallbackLink] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,6 +26,7 @@ export default function ForgotPassword() {
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Something went wrong"); return; }
+      if (data.resetLink) setFallbackLink(data.resetLink);
       setSent(true);
     } catch {
       setError("Network error. Please try again.");
@@ -47,21 +49,39 @@ export default function ForgotPassword() {
               <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle className="w-8 h-8 text-emerald-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Check your email</h2>
-              <p className="text-gray-500 text-sm">
-                We've sent a password reset link to <strong className="text-gray-700">{email}</strong>.
-                The link expires in 1 hour.
-              </p>
-              <p className="text-xs text-gray-400">
-                Didn't receive it? Check your spam folder or{" "}
-                <button
-                  type="button"
-                  onClick={() => setSent(false)}
-                  className="text-indigo-600 hover:underline font-medium"
-                >
-                  try again
-                </button>.
-              </p>
+              {fallbackLink ? (
+                <>
+                  <h2 className="text-xl font-bold text-gray-900">Reset link ready</h2>
+                  <p className="text-gray-500 text-sm">
+                    Email delivery isn't set up yet. Use the link below to reset your password — it expires in 1 hour.
+                  </p>
+                  <a
+                    href={fallbackLink}
+                    className="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg text-sm transition-colors"
+                  >
+                    Click here to reset password
+                  </a>
+                  <p className="text-xs text-gray-400 break-all">{fallbackLink}</p>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-xl font-bold text-gray-900">Check your email</h2>
+                  <p className="text-gray-500 text-sm">
+                    We've sent a password reset link to <strong className="text-gray-700">{email}</strong>.
+                    The link expires in 1 hour.
+                  </p>
+                  <p className="text-xs text-gray-400">
+                    Didn't receive it? Check your spam folder or{" "}
+                    <button
+                      type="button"
+                      onClick={() => setSent(false)}
+                      className="text-indigo-600 hover:underline font-medium"
+                    >
+                      try again
+                    </button>.
+                  </p>
+                </>
+              )}
               <Link href="/login">
                 <Button variant="outline" className="w-full mt-2 gap-2">
                   <ArrowLeft className="w-4 h-4" /> Back to Login
