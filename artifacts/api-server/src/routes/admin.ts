@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, storesTable, usersTable, subscriptionsTable } from "@workspace/db";
+import { db, storesTable, usersTable, subscriptionsTable, productsTable } from "@workspace/db";
 import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth, requireRole } from "../middleware/auth";
 
@@ -69,6 +69,13 @@ router.patch("/stores/:id", async (req, res) => {
   const [store] = await db.update(storesTable).set(update).where(eq(storesTable.id, id)).returning();
   if (!store) return res.status(404).json({ error: "Not found" });
   return res.json({ id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString(), isActive: store.isActive });
+});
+
+// DELETE /api/admin/products - clear ALL products (use with caution; products are not store-scoped)
+router.delete("/products", async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ error: "Super admin only" });
+  const result = await db.delete(productsTable).returning({ id: productsTable.id });
+  return res.json({ deleted: result.length });
 });
 
 export default router;

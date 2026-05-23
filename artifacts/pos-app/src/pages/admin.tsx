@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Store, Users, TrendingUp, CreditCard } from "lucide-react";
+import { Loader2, Store, Users, TrendingUp, CreditCard, Trash2, CalendarPlus } from "lucide-react";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/currency";
 
@@ -44,6 +44,7 @@ export default function Admin() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [clearingProducts, setClearingProducts] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
@@ -74,14 +75,43 @@ export default function Admin() {
     fetchData();
   };
 
+  const extendTrial = (id: number) => {
+    const trialEndsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    updateStore(id, { subscriptionStatus: "trial", trialEndsAt });
+  };
+
+  const clearAllProducts = async () => {
+    if (!window.confirm("⚠️ This will delete ALL products across the entire system (products are shared globally). Are you sure?")) return;
+    setClearingProducts(true);
+    try {
+      const res = await fetch(`${BASE}/api/admin/products`, { method: "DELETE", credentials: "include" });
+      const data = await res.json();
+      alert(`Deleted ${data.deleted} products.`);
+    } finally {
+      setClearingProducts(false);
+    }
+  };
+
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
   if (error) return <div className="flex items-center justify-center h-full"><p className="text-destructive">{error}</p></div>;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Super Admin</h1>
-        <p className="text-muted-foreground mt-1">Manage all RetailPulse subscribers and stores.</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Super Admin</h1>
+          <p className="text-muted-foreground mt-1">Manage all RetailPulse subscribers and stores.</p>
+        </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          className="gap-2"
+          onClick={clearAllProducts}
+          disabled={clearingProducts}
+        >
+          {clearingProducts ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+          Clear All Products
+        </Button>
       </div>
 
       {/* Stats */}
@@ -159,16 +189,27 @@ export default function Admin() {
                   </TableCell>
                   <TableCell className="text-xs">{format(new Date(store.createdAt), "MMM d, yyyy")}</TableCell>
                   <TableCell>
-                    <Select onValueChange={(val) => updateStore(store.id, { subscriptionStatus: val })}>
-                      <SelectTrigger className="h-7 w-28 text-xs">
-                        <SelectValue placeholder="Update" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="trial">Set Trial</SelectItem>
-                        <SelectItem value="active">Set Active</SelectItem>
-                        <SelectItem value="expired">Set Expired</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <Select onValueChange={(val) => updateStore(store.id, { subscriptionStatus: val })}>
+                        <SelectTrigger className="h-7 w-28 text-xs">
+                          <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="trial">Set Trial</SelectItem>
+                          <SelectItem value="active">Set Active</SelectItem>
+                          <SelectItem value="expired">Set Expired</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs gap-1"
+                        title="Extend trial by 30 days"
+                        onClick={() => extendTrial(store.id)}
+                      >
+                        <CalendarPlus className="w-3 h-3" /> +30d
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

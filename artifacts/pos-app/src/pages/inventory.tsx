@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import { ProductForm, PRODUCT_FORM_DEFAULTS, type ProductFormValues } from "@/components/product-form";
@@ -213,6 +214,19 @@ function normaliseRows(raw: any[], isEnterprise: boolean): { rows: any[]; autoNa
   return { rows, autoNameCount, autoSkuCount };
 }
 
+const ACCEPTED_COLUMNS = [
+  { label: "Product Name", values: ["name", "product name", "product", "item name", "item"] },
+  { label: "SKU / Barcode", values: ["sku", "barcode", "code", "product code", "item code", "ref", "reference"] },
+  { label: "Selling Price ★", values: ["price", "selling price", "unit price", "sale price", "retail price", "sell price", "resell price", "resale price", "market price", "sales price", "sp", "srp", "mrp", "list price", "customer price"] },
+  { label: "Cost Price", values: ["cost price", "cost", "costprice", "buying price", "purchase price", "buy price", "landing cost"] },
+  { label: "Stock / Qty", values: ["stock", "quantity", "qty", "stock quantity", "available", "available stock", "inventory", "units", "in stock", "on hand", "quantity on hand", "current stock", "opening stock", "closing stock", "pcs", "pieces", "count", "no of units", "number of units", "no of pcs", "no of pieces", "bal", "balance", "stock balance", "remaining", "remaining stock", "total units", "total qty", "total quantity", "unit count", "item count"] },
+  { label: "Reorder Level", values: ["reorder level", "reorder", "min stock", "minimum stock", "min qty"] },
+  { label: "Unit", values: ["unit", "unit of measure", "uom", "measure"] },
+  { label: "Description", values: ["description", "notes", "details", "product description", "note"] },
+  { label: "Category", values: ["category", "category name", "dept", "department"] },
+  { label: "Brand", values: ["brand", "brand name", "manufacturer", "make"] },
+];
+
 function ImportModal({ onClose }: { onClose: () => void }) {
   const { store } = useAuth();
   const queryClient = useQueryClient();
@@ -222,6 +236,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<{ success: number; failed: number; errors: string[] } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [showCols, setShowCols] = useState(false);
 
   const isEnterprise = store?.plan === "enterprise";
 
@@ -311,6 +326,29 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         </p>
         <p className="text-xs text-muted-foreground mt-0.5 italic">Missing name or SKU? We'll fill them in automatically — you can edit them later.</p>
         <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleFile} />
+      </div>
+
+      {/* Accepted column names reference */}
+      <div className="border rounded-lg overflow-hidden">
+        <button
+          type="button"
+          className="w-full flex items-center justify-between px-4 py-2.5 bg-muted/40 hover:bg-muted/60 transition-colors text-sm font-medium text-left"
+          onClick={() => setShowCols(v => !v)}
+        >
+          <span className="flex items-center gap-2"><Info className="w-4 h-4 text-muted-foreground" /> Accepted column names for your spreadsheet</span>
+          {showCols ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        </button>
+        {showCols && (
+          <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {ACCEPTED_COLUMNS.map(col => (
+              <div key={col.label}>
+                <p className="font-semibold text-foreground mb-1">{col.label}</p>
+                <p className="text-muted-foreground leading-relaxed">{col.values.join(", ")}</p>
+              </div>
+            ))}
+            <p className="col-span-full text-muted-foreground/70 italic pt-1">★ Selling Price is required. All other columns are optional. Column names are case-insensitive.</p>
+          </div>
+        )}
       </div>
 
       {rawRows.length > 0 && !hasPriceCol && (
@@ -611,6 +649,22 @@ export default function Inventory() {
           <AlertTriangle className="w-4 h-4 mr-2" /> Low Stock
         </Button>
       </div>
+
+      {/* Inventory Summary Footer */}
+      {(products?.length ?? 0) > 0 && (() => {
+        const totalProducts = products!.length;
+        const totalStockValue = products!.reduce((s, p) => s + Number(p.price) * p.stock, 0);
+        const totalCostValue = products!.reduce((s, p) => s + Number(p.costPrice) * p.stock, 0);
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-muted/30 border rounded-md text-sm">
+            <span className="text-muted-foreground font-medium">{totalProducts} product{totalProducts !== 1 ? "s" : ""}</span>
+            <div className="flex gap-6">
+              <span className="text-muted-foreground">Cost Value: <strong className="text-foreground">{formatCurrency(totalCostValue)}</strong></span>
+              <span className="text-muted-foreground">Stock Value: <strong className="text-foreground">{formatCurrency(totalStockValue)}</strong></span>
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="border rounded-md">
         <Table>
