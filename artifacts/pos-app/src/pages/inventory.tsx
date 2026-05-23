@@ -17,13 +17,53 @@ import { BarcodePrinter } from "@/components/barcode-printer";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 // ----- Import Modal -----
+
+// Maps any reasonable column name variant → our standard field names
+function normaliseColumnNames(row: any): any {
+  const out: any = {};
+  for (const [key, val] of Object.entries(row)) {
+    // Strip currency symbols, brackets like (₦), extra spaces, then lowercase
+    const k = key.trim().toLowerCase()
+      .replace(/\s*\(.*?\)\s*/g, "")   // remove anything in parens e.g. "(₦)"
+      .replace(/[^a-z0-9 _]/g, "")     // remove special chars
+      .replace(/\s+/g, " ")            // collapse spaces
+      .trim();
+
+    if (["name", "product name", "product", "item name", "item"].includes(k))
+      out.name = val;
+    else if (["sku", "barcode", "code", "product code", "item code", "ref", "reference"].includes(k))
+      out.sku = val;
+    else if (["price", "selling price", "unit price", "sale price", "retail price", "sell price"].includes(k))
+      out.price = val;
+    else if (["costprice", "cost price", "cost", "buying price", "purchase price", "buy price", "landing cost"].includes(k))
+      out.costPrice = val;
+    else if (["stock", "quantity", "qty", "stock quantity", "available", "available stock", "inventory", "units"].includes(k))
+      out.stock = val;
+    else if (["reorderlevel", "reorder level", "reorder", "min stock", "minimum stock", "min qty"].includes(k))
+      out.reorderLevel = val;
+    else if (["unit", "unit of measure", "uom", "measure"].includes(k))
+      out.unit = val;
+    else if (["description", "notes", "details", "product description", "note"].includes(k))
+      out.description = val;
+    else if (["category", "category name", "dept", "department"].includes(k))
+      out.category = val;
+    else if (["brand", "brand name", "manufacturer", "make"].includes(k))
+      out.brand = val;
+    else if (["date added", "date created", "created at"].includes(k))
+      {} // skip — read-only metadata
+    else
+      out[key] = val; // preserve unknown columns as-is
+  }
+  return out;
+}
+
 function normaliseRows(raw: any[], isEnterprise: boolean): { rows: any[]; autoNameCount: number; autoSkuCount: number } {
   const capped = raw.slice(0, isEnterprise ? raw.length : 50);
   let autoNameCount = 0;
   let autoSkuCount = 0;
   const ts = Date.now();
   const rows = capped.map((r, i) => {
-    const out = { ...r };
+    const out = normaliseColumnNames(r);
     if (!out.name || String(out.name).trim() === "") {
       out.name = `Unnamed Product ${i + 1}`;
       autoNameCount++;
@@ -32,7 +72,7 @@ function normaliseRows(raw: any[], isEnterprise: boolean): { rows: any[]; autoNa
       out.sku = `IMP-${ts}-${String(i + 1).padStart(3, "0")}`;
       autoSkuCount++;
     }
-    if (!out.price) out.price = 0;
+    if (!out.price && out.price !== 0) out.price = 0;
     return out;
   });
   return { rows, autoNameCount, autoSkuCount };
@@ -67,11 +107,12 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     reader.readAsArrayBuffer(file);
   };
 
-  const hasPriceCol = rawRows.length > 0 && "price" in rawRows[0];
   const { rows: preview, autoNameCount, autoSkuCount } = rawRows.length > 0
     ? normaliseRows(rawRows, isEnterprise)
     : { rows: [], autoNameCount: 0, autoSkuCount: 0 };
 
+  // Check on the NORMALISED rows so any price column variant is accepted
+  const hasPriceCol = preview.length > 0 && "price" in preview[0];
   const hasPartialData = autoNameCount > 0 || autoSkuCount > 0;
   const canImport = hasPriceCol && (hasPartialData ? confirmed : true);
 
@@ -114,7 +155,10 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         <FileSpreadsheet className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
         <p className="font-medium">{fileName || "Click to select CSV or Excel file"}</p>
         <p className="text-xs text-muted-foreground mt-1">
-          Required column: <code>price</code> · Recommended: <code>name</code>, <code>sku</code> · Optional: <code>costPrice</code>, <code>stock</code>, <code>unit</code>, <code>description</code>
+          Required: a <strong>price</strong> column (also accepts <em>Selling Price</em>, <em>Unit Price</em>, <em>Selling Price (₦)</em>)
+        </p>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Optional: <code>name</code>, <code>sku</code> / <code>barcode</code>, <code>cost</code> / <code>Cost Price</code>, <code>stock</code> / <code>qty</code>, <code>unit</code>, <code>description</code>
         </p>
         <p className="text-xs text-muted-foreground mt-0.5 italic">Missing name or SKU? We'll fill them in automatically — you can edit them later.</p>
         <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleFile} />

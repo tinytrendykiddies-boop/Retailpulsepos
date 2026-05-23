@@ -110,16 +110,24 @@ router.post("/import", async (req, res) => {
 
   for (const p of products) {
     try {
+      // Resolve price from any common column name variant
+      const resolveNum = (...keys: string[]) => {
+        for (const k of keys) {
+          const v = p[k];
+          if (v !== undefined && v !== null && v !== "") return Number(v);
+        }
+        return 0;
+      };
       const parsed = CreateProductBody.safeParse({
-        name: p.name,
-        sku: p.sku,
-        price: Number(p.price || 0),
-        costPrice: Number(p.costPrice || p.cost_price || p.cost || 0),
-        stock: Number(p.stock || p.quantity || 0),
-        reorderLevel: Number(p.reorderLevel || p.reorder_level || 5),
-        unit: p.unit || "piece",
-        brand: p.brand || undefined,
-        description: p.description || undefined,
+        name: p.name || p.Name || p["Product Name"] || p["product name"] || p["item name"] || "",
+        sku: p.sku || p.SKU || p.barcode || p.Barcode || p["Product Code"] || p["product code"] || p.code || p.Code || "",
+        price: resolveNum("price", "Price", "selling price", "Selling Price", "unit price", "Unit Price", "sale price", "retail price"),
+        costPrice: resolveNum("costPrice", "cost_price", "Cost Price", "cost", "Cost", "buying price", "purchase price", "landing cost"),
+        stock: resolveNum("stock", "Stock", "quantity", "Quantity", "qty", "Qty", "available"),
+        reorderLevel: resolveNum("reorderLevel", "reorder_level", "Reorder Level", "reorder", "min stock") || 5,
+        unit: p.unit || p.Unit || "piece",
+        brand: p.brand || p.Brand || undefined,
+        description: p.description || p.Description || p.notes || p.Notes || undefined,
       });
       if (!parsed.success) {
         results.failed++;
