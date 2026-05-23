@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-const LOGO = `${import.meta.env.BASE_URL}logo.svg`;
+const LOGO = `${import.meta.env.BASE_URL}logo.png`;
 
 // ─── Data ──────────────────────────────────────────────────────────────────
 

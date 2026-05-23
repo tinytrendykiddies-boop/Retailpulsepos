@@ -413,7 +413,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <aside className="w-64 bg-sidebar text-sidebar-foreground flex flex-col">
         {/* Logo */}
         <div className="h-16 flex items-center px-6 border-b border-sidebar-border font-bold text-xl tracking-tight text-white gap-2 flex-shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-base flex-shrink-0">R</div>
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="RetailPulse" className="w-8 h-8 rounded-md object-cover flex-shrink-0" />
           RetailPulse
         </div>
 
