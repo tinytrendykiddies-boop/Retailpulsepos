@@ -108,6 +108,32 @@ router.post("/import", async (req, res) => {
 
   const results = { success: 0, failed: 0, errors: [] as string[] };
 
+  // --- Auto-create categories from CSV and build name→id map ---
+  const categoryNameToId = new Map<string, number>();
+  const uniqueCategoryNames = [
+    ...new Set(
+      products
+        .map((p: any) => (p.category || p.Category || p["category name"] || p["Category Name"] || "").toString().trim())
+        .filter(Boolean)
+    )
+  ] as string[];
+
+  if (uniqueCategoryNames.length > 0) {
+    // Fetch existing categories
+    const existing = await db.select({ id: categoriesTable.id, name: categoriesTable.name }).from(categoriesTable);
+    for (const row of existing) {
+      categoryNameToId.set(row.name.toLowerCase(), row.id);
+    }
+    // Create any that don't exist yet
+    for (const name of uniqueCategoryNames) {
+      const key = name.toLowerCase();
+      if (!categoryNameToId.has(key)) {
+        const [created] = await db.insert(categoriesTable).values({ name }).returning({ id: categoriesTable.id, name: categoriesTable.name });
+        categoryNameToId.set(created.name.toLowerCase(), created.id);
+      }
+    }
+  }
+
   for (const p of products) {
     try {
       // Resolve price from any common column name variant
@@ -118,6 +144,10 @@ router.post("/import", async (req, res) => {
         }
         return 0;
       };
+
+      const categoryName = (p.category || p.Category || p["category name"] || p["Category Name"] || "").toString().trim();
+      const categoryId = categoryName ? (categoryNameToId.get(categoryName.toLowerCase()) ?? undefined) : undefined;
+
       const parsed = CreateProductBody.safeParse({
         name: p.name || p.Name || p["Product Name"] || p["product name"] || p["item name"] || "",
         sku: p.sku || p.SKU || p.barcode || p.Barcode || p["Product Code"] || p["product code"] || p.code || p.Code || "",
@@ -128,6 +158,7 @@ router.post("/import", async (req, res) => {
         unit: p.unit || p.Unit || "piece",
         brand: p.brand || p.Brand || undefined,
         description: p.description || p.Description || p.notes || p.Notes || undefined,
+        categoryId,
       });
       if (!parsed.success) {
         results.failed++;
