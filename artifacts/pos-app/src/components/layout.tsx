@@ -45,6 +45,7 @@ import {
   Landmark,
   Plus,
   Tag,
+  MessageSquare,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -69,6 +70,7 @@ type FlatSection = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   href: string;
+  lock?: LockLevel;
 };
 
 type CollapsibleSection = {
@@ -202,6 +204,14 @@ const ALL_SECTIONS: NavSection[] = [
     label: "Payment Hub",
     icon: Wallet,
     href: "/payment-hub",
+  },
+  {
+    kind: "flat",
+    id: "sms",
+    label: "Bulk SMS",
+    icon: MessageSquare,
+    href: "/sms",
+    lock: "pro" as const,
   },
   {
     kind: "collapsible",

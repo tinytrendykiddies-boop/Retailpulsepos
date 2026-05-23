@@ -13,6 +13,7 @@ import Unpaid from "@/pages/unpaid";
 import PaymentHub from "@/pages/payment-hub";
 import SupplierLedger from "@/pages/supplier-ledger";
 import FundTransfers from "@/pages/fund-transfers";
+import SmsPage from "@/pages/sms";
 
 import AccountingPayments from "@/pages/accounting-payments";
 import AccountingExpenseReports from "@/pages/accounting-expense-reports";
@@ -155,6 +156,7 @@ function AppRoutes() {
         <Route path="/payment-hub" component={PaymentHub} />
         <Route path="/supplier-ledger" component={SupplierLedger} />
         <Route path="/fund-transfers" component={FundTransfers} />
+        <Route path="/sms" component={SmsPage} />
 
         {/* Accounting */}
         <Route path="/expenses" component={Expenses} />

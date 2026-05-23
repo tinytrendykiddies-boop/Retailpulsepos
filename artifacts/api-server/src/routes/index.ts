@@ -19,6 +19,7 @@ import accountingRouter from "./accounting";
 import customersRouter from "./customers";
 import peopleRouter from "./people";
 import fundTransfersRouter from "./fund-transfers";
+import smsRouter from "./sms";
 import { requireAuth, requireSubscription } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -48,5 +49,6 @@ router.use("/accounting", requireAuth, requireSubscription, accountingRouter);
 router.use("/customers", requireAuth, requireSubscription, customersRouter);
 router.use("/people", requireAuth, requireSubscription, peopleRouter);
 router.use("/fund-transfers", requireAuth, requireSubscription, fundTransfersRouter);
+router.use("/sms", requireAuth, requireSubscription, smsRouter);
 
 export default router;
