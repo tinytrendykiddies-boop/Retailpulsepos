@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, productsTable, categoriesTable } from "@workspace/db";
-import { eq, and, ilike, lte, sql, SQL } from "drizzle-orm";
+import { eq, and, ilike, lte, sql, SQL, inArray } from "drizzle-orm";
 import { CreateProductBody, UpdateProductBody, UpdateProductParams, DeleteProductParams, GetProductParams, ListProductsQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -257,6 +257,21 @@ router.patch("/:id", async (req, res) => {
     .returning();
   if (!row) return res.status(404).json({ error: "Not found" });
   return res.json(formatProduct(row));
+});
+
+// DELETE /api/products/bulk — delete multiple products in one query
+router.delete("/bulk", async (req, res) => {
+  const storeId = req.user!.storeId;
+  const { ids } = req.body;
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: "ids must be a non-empty array" });
+  }
+  const numericIds = ids.map(Number).filter(n => !isNaN(n));
+  if (numericIds.length === 0) return res.status(400).json({ error: "No valid ids" });
+  await db.delete(productsTable).where(
+    and(inArray(productsTable.id, numericIds), eq(productsTable.storeId, storeId))
+  );
+  return res.json({ deleted: numericIds.length });
 });
 
 router.delete("/:id", async (req, res) => {

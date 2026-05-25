@@ -507,15 +507,21 @@ export default function Inventory() {
     if (selectedIds.size === 0) return;
     if (!confirm(`Delete ${selectedIds.size} selected product${selectedIds.size !== 1 ? "s" : ""}? This cannot be undone.`)) return;
     setBulkDeleting(true);
-    const ids = Array.from(selectedIds);
-    for (const id of ids) {
-      await new Promise<void>(resolve => {
-        deleteProduct.mutate({ id }, { onSuccess: () => resolve(), onError: () => resolve() });
+    try {
+      const res = await fetch(`${BASE}/api/products/bulk`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
       });
+      if (!res.ok) throw new Error("Bulk delete failed");
+      setSelectedIds(new Set());
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+    } catch {
+      alert("Something went wrong. Please try again.");
+    } finally {
+      setBulkDeleting(false);
     }
-    setSelectedIds(new Set());
-    setBulkDeleting(false);
-    queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
   };
 
   const toggleSelect = (id: number) => {
