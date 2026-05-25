@@ -155,7 +155,8 @@ router.post("/import", async (req, res) => {
             const cleaned = typeof v === "string"
               ? v.replace(/[₦$£€]/g, "").replace(/^[A-Za-z]+/, "").replace(/,/g, "").trim()
               : v;
-            const n = Number(cleaned);
+            // Use parseFloat so trailing units like " Pc", " pcs", " pieces" are ignored
+            const n = typeof cleaned === "string" ? parseFloat(cleaned) : Number(cleaned);
             if (!isNaN(n)) return n;
           }
         }

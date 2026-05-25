@@ -155,13 +155,15 @@ function normaliseColumnNames(row: any): any {
     // Strip currency symbols, brackets like (₦), extra spaces, then lowercase
     const k = key.trim().toLowerCase()
       .replace(/\s*\(.*?\)\s*/g, "")   // remove anything in parens e.g. "(₦)"
-      .replace(/[^a-z0-9 _]/g, "")     // remove special chars
+      .replace(/[\/\-]/g, " ")          // replace slash/dash with space so "SKU/BARCODE" → "sku barcode"
+      .replace(/[^a-z0-9 _]/g, "")     // remove remaining special chars
       .replace(/\s+/g, " ")            // collapse spaces
       .trim();
 
     if (["name", "product name", "product", "item name", "item"].includes(k))
       out.name = val;
-    else if (["sku", "barcode", "code", "product code", "item code", "ref", "reference"].includes(k))
+    else if (["sku", "barcode", "code", "product code", "item code", "ref", "reference",
+              "sku barcode", "skubarcode", "sku code", "barcode sku", "sku barcode number"].includes(k))
       out.sku = val;
     else if (["price", "selling price", "unit price", "sale price", "retail price", "sell price",
                "resell price", "resale price", "market price", "sales price", "selling", "sp",
@@ -195,7 +197,22 @@ function normaliseColumnNames(row: any): any {
 }
 
 function normaliseRows(raw: any[], isEnterprise: boolean): { rows: any[]; autoNameCount: number; autoSkuCount: number } {
-  const capped = raw.slice(0, isEnterprise ? raw.length : 50);
+  // Filter out completely blank rows (e.g. spacer rows with no product name, sku, or price)
+  const nonEmpty = raw.filter(r => {
+    const vals = Object.values(r).map(v => String(v ?? "").trim());
+    return vals.some(v => v !== "");
+  });
+  // Further filter: keep only rows that have at least a name OR a sku OR a non-zero price
+  const meaningful = nonEmpty.filter(r => {
+    const nameKey = Object.keys(r).find(k => /^(product|name|item)/i.test(k));
+    const skuKey  = Object.keys(r).find(k => /sku|barcode|code/i.test(k));
+    const priceKey = Object.keys(r).find(k => /price|selling/i.test(k));
+    const name  = nameKey  ? String(r[nameKey]  ?? "").trim() : "";
+    const sku   = skuKey   ? String(r[skuKey]   ?? "").trim() : "";
+    const price = priceKey ? String(r[priceKey] ?? "").trim() : "";
+    return name !== "" || sku !== "" || price !== "";
+  });
+  const capped = meaningful.slice(0, isEnterprise ? meaningful.length : 50);
   let autoNameCount = 0;
   let autoSkuCount = 0;
   const ts = Date.now();
