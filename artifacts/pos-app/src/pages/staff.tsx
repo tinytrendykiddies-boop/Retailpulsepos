@@ -363,7 +363,7 @@ export default function Staff() {
     }
   };
 
-  const StaffForm = ({ isEdit }: { isEdit: boolean }) => (
+  const staffFormJsx = (isEdit: boolean) => (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <FormField control={form.control} name="name" render={({ field }) => (
@@ -422,7 +422,7 @@ export default function Staff() {
             </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Add Staff Member</DialogTitle></DialogHeader>
-              <StaffForm isEdit={false} />
+              {staffFormJsx(false)}
             </DialogContent>
           </Dialog>
         </div>
@@ -431,7 +431,7 @@ export default function Staff() {
       <Dialog open={!!editingId} onOpenChange={o => !o && setEditingId(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Edit Staff Member</DialogTitle></DialogHeader>
-          <StaffForm isEdit={true} />
+          {staffFormJsx(true)}
         </DialogContent>
       </Dialog>
 
