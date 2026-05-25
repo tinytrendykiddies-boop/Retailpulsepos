@@ -70,7 +70,7 @@ export default function FashionDashboard() {
           totalCustomers: (customers as any[]).length,
           returnsThisMonth: monthReturns.length,
         });
-        setTopItems((products as any[]).filter((p: any) => p.isActive).slice(0, 5));
+        setTopItems((products as any[]).filter((p: any) => p.isActive && p.stock > 0).slice(0, 5));
         setRecentSales(sales.slice(0, 5));
       } finally { setLoading(false); }
     };
@@ -148,7 +148,7 @@ export default function FashionDashboard() {
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-medium">{formatCurrency(Number(p.price))}</div>
-                    <div className={`text-xs ${p.stock <= 5 ? "text-amber-600" : "text-muted-foreground"}`}>{p.stock} in stock</div>
+                    <div className={`text-xs ${p.stock <= p.reorderLevel && p.reorderLevel > 0 ? "text-amber-600" : "text-muted-foreground"}`}>{p.stock} in stock</div>
                   </div>
                 </div>
               ))}

@@ -192,7 +192,7 @@ router.post("/import", async (req, res) => {
           "no of units", "No of Units", "number of units", "Number of Units",
           "total qty", "Total Qty", "total quantity", "Total Quantity"
         ),
-        reorderLevel: resolveNum("reorderLevel", "reorder_level", "Reorder Level", "reorder", "min stock") || 5,
+        reorderLevel: resolveNum("reorderLevel", "reorder_level", "Reorder Level", "reorder", "min stock") || 0,
         unit: toStr(p.unit, p.Unit) || "piece",
         brand: toStrOpt(p.brand, p.Brand, p["brand name"], p["Brand Name"]),
         description: toStrOpt(p.description, p.Description, p.notes, p.Notes),
@@ -258,6 +258,16 @@ router.patch("/:id", async (req, res) => {
     .returning();
   if (!row) return res.status(404).json({ error: "Not found" });
   return res.json(formatProduct(row));
+});
+
+// POST /api/products/reset-reorder-levels — set reorderLevel=0 for all products in the store
+router.post("/reset-reorder-levels", async (req, res) => {
+  const storeId = req.user!.storeId;
+  const result = await db.update(productsTable)
+    .set({ reorderLevel: 0 })
+    .where(eq(productsTable.storeId, storeId))
+    .returning({ id: productsTable.id });
+  return res.json({ updated: result.length });
 });
 
 // DELETE /api/products/bulk — delete multiple products in one query

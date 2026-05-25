@@ -468,6 +468,7 @@ export default function Inventory() {
   const [adjustingProduct, setAdjustingProduct] = useState<AdjustProduct | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [resettingReorder, setResettingReorder] = useState(false);
 
   useEffect(() => {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
@@ -538,6 +539,24 @@ export default function Inventory() {
       alert("Something went wrong. Please try again.");
     } finally {
       setBulkDeleting(false);
+    }
+  };
+
+  const handleResetReorderLevels = async () => {
+    if (!confirm("This will set the reorder level to 0 for ALL your products — warnings will only show when a product is completely out of stock. Continue?")) return;
+    setResettingReorder(true);
+    try {
+      const res = await fetch(`${BASE}/api/products/reset-reorder-levels`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Reset failed");
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      alert("Done! Reorder level reset to 0 for all products.");
+    } catch {
+      alert("Something went wrong. Please try again.");
+    } finally {
+      setResettingReorder(false);
     }
   };
 
@@ -615,6 +634,9 @@ export default function Inventory() {
           </Button>
           <Button variant="outline" onClick={() => setIsImportOpen(true)} className="gap-2">
             <FileSpreadsheet className="w-4 h-4" /> Import CSV/Excel
+          </Button>
+          <Button variant="outline" onClick={handleResetReorderLevels} disabled={resettingReorder || !products || products.length === 0} className="gap-2 text-amber-700 border-amber-300 hover:bg-amber-50">
+            {resettingReorder ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertTriangle className="w-4 h-4" />} Fix Stock Warnings
           </Button>
           <Button variant="outline" onClick={() => setIsPrintOpen(true)} disabled={!products || products.length === 0} className="gap-2">
             <Printer className="w-4 h-4" /> Print Labels
