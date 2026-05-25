@@ -698,22 +698,6 @@ export default function Inventory() {
         </div>
       )}
 
-      {/* Inventory Summary Footer */}
-      {(products?.length ?? 0) > 0 && (() => {
-        const totalProducts = products!.length;
-        const totalStockValue = products!.reduce((s, p) => s + Number(p.price) * p.stock, 0);
-        const totalCostValue = products!.reduce((s, p) => s + Number(p.costPrice) * p.stock, 0);
-        return (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-muted/30 border rounded-md text-sm">
-            <span className="text-muted-foreground font-medium">{totalProducts} product{totalProducts !== 1 ? "s" : ""}</span>
-            <div className="flex gap-6">
-              <span className="text-muted-foreground">Cost Value: <strong className="text-foreground">{formatCurrency(totalCostValue)}</strong></span>
-              <span className="text-muted-foreground">Stock Value: <strong className="text-foreground">{formatCurrency(totalStockValue)}</strong></span>
-            </div>
-          </div>
-        );
-      })()}
-
       <div className="border rounded-md">
         <Table>
           <TableHeader>
@@ -788,6 +772,21 @@ export default function Inventory() {
           </TableBody>
         </Table>
       </div>
+
+      {(products?.length ?? 0) > 0 && (() => {
+        const totalProducts = products!.length;
+        const totalStockValue = products!.reduce((s, p) => s + Number(p.price) * p.stock, 0);
+        const totalCostValue = products!.reduce((s, p) => s + Number(p.costPrice) * p.stock, 0);
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-muted/30 border rounded-md text-sm">
+            <span className="text-muted-foreground font-medium">{totalProducts} product{totalProducts !== 1 ? "s" : ""}</span>
+            <div className="flex gap-6">
+              <span className="text-muted-foreground">Cost Value: <strong className="text-foreground">{formatCurrency(totalCostValue)}</strong></span>
+              <span className="text-muted-foreground">Stock Value: <strong className="text-foreground">{formatCurrency(totalStockValue)}</strong></span>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
