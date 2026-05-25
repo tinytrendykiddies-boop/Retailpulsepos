@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { useLocation } from "wouter";
 import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight } from "lucide-react";
 import { Link } from "wouter";
+import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -50,6 +51,7 @@ export default function NewSale() {
   ) ?? [];
 
   const addToCart = (product: any) => {
+    playAddToCart();
     setCart(prev => {
       const existing = prev.find(i => i.productId === product.id);
       if (existing) return prev.map(i => i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i);
@@ -91,6 +93,7 @@ export default function NewSale() {
       const sale = await res.json();
       if (!res.ok) return;
       queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
+      playPaymentSuccess();
       setCompleted({ receiptNumber: sale.receiptNumber, total: sale.totalAmount, isCredit, balance: sale.balance ?? 0 });
     } finally {
       setSubmitting(false);
