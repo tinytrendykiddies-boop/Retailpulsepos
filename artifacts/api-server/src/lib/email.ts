@@ -13,16 +13,17 @@ function getTransporter() {
   });
 }
 
-const FROM = process.env.SMTP_FROM || "RetailPulse <noreply@retailpulse.app>";
-const APP_URL = process.env.APP_URL || "https://retailpulse.app";
+const FROM = process.env.EMAIL_FROM || process.env.SMTP_FROM || "RetailPulsePOS <noreply@retailpulsepos.com>";
+const APP_URL = `https://${process.env.EMAIL_DOMAIN || "retailpulsepos.com"}`;
+const EMAIL_DOMAIN = process.env.EMAIL_DOMAIN || "retailpulsepos.com";
 
 function baseTemplate(content: string) {
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetailPulse</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetailPulsePOS</title>
 <style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f4f5f7;margin:0;padding:0}.wrap{max-width:560px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}.header{background:linear-gradient(135deg,#312e81,#4338ca);padding:32px 40px;text-align:center}.header h1{color:#fff;margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}.header p{color:#c7d2fe;margin:6px 0 0;font-size:14px}.body{padding:32px 40px}.body h2{font-size:20px;font-weight:700;color:#111827;margin:0 0 8px}.body p{color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 16px}.cred{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px 20px;margin:20px 0}.cred-row{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;border-bottom:1px solid #f3f4f6}.cred-row:last-child{border-bottom:none}.cred-label{color:#6b7280}.cred-val{font-weight:600;color:#111827;font-family:monospace}.btn{display:inline-block;background:#4338ca;color:#fff;text-decoration:none;padding:12px 28px;border-radius:8px;font-size:15px;font-weight:600;margin:8px 0}.footer{background:#f9fafb;border-top:1px solid #e5e7eb;padding:20px 40px;text-align:center;font-size:12px;color:#9ca3af}</style>
 </head>
-<body><div class="wrap">${content}<div class="footer">RetailPulse · POS &amp; Inventory for Nigerian Retailers · <a href="${APP_URL}" style="color:#6b7280">retailpulse.app</a></div></div></body>
+<body><div class="wrap">${content}<div class="footer">RetailPulsePOS · POS &amp; Inventory for Nigerian Retailers · <a href="${APP_URL}" style="color:#6b7280">${EMAIL_DOMAIN}</a></div></div></body>
 </html>`;
 }
 
