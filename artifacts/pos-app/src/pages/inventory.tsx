@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
@@ -448,6 +449,8 @@ export default function Inventory() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<AdjustProduct | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
@@ -497,6 +500,38 @@ export default function Inventory() {
       deleteProduct.mutate({ id }, {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() })
       });
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!confirm(`Delete ${selectedIds.size} selected product${selectedIds.size !== 1 ? "s" : ""}? This cannot be undone.`)) return;
+    setBulkDeleting(true);
+    const ids = Array.from(selectedIds);
+    for (const id of ids) {
+      await new Promise<void>(resolve => {
+        deleteProduct.mutate({ id }, { onSuccess: () => resolve(), onError: () => resolve() });
+      });
+    }
+    setSelectedIds(new Set());
+    setBulkDeleting(false);
+    queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (!products) return;
+    if (selectedIds.size === products.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(products.map(p => p.id)));
     }
   };
 
@@ -650,6 +685,19 @@ export default function Inventory() {
         </Button>
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="flex items-center justify-between px-4 py-2.5 bg-destructive/10 border border-destructive/20 rounded-md">
+          <span className="text-sm font-medium text-destructive">{selectedIds.size} product{selectedIds.size !== 1 ? "s" : ""} selected</span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())}>Deselect All</Button>
+            <Button variant="destructive" size="sm" className="gap-2" onClick={handleBulkDelete} disabled={bulkDeleting}>
+              {bulkDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+              Delete {selectedIds.size} Product{selectedIds.size !== 1 ? "s" : ""}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Inventory Summary Footer */}
       {(products?.length ?? 0) > 0 && (() => {
         const totalProducts = products!.length;
@@ -670,6 +718,12 @@ export default function Inventory() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={!!products?.length && selectedIds.size === products.length}
+                  onCheckedChange={toggleSelectAll}
+                />
+              </TableHead>
               <TableHead>Product</TableHead>
               <TableHead>SKU</TableHead>
               <TableHead>Category</TableHead>
@@ -682,10 +736,10 @@ export default function Inventory() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={8} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>
             ) : products?.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-16">
+                <TableCell colSpan={9} className="py-16">
                   <div className="flex flex-col items-center gap-3 text-center">
                     <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
                       <Package className="w-6 h-6 text-muted-foreground/50" />
@@ -702,7 +756,8 @@ export default function Inventory() {
                 </TableCell>
               </TableRow>
             ) : products?.map(p => (
-              <TableRow key={p.id}>
+              <TableRow key={p.id} className={selectedIds.has(p.id) ? "bg-muted/40" : ""}>
+                <TableCell><Checkbox checked={selectedIds.has(p.id)} onCheckedChange={() => toggleSelect(p.id)} /></TableCell>
                 <TableCell className="font-medium">{p.name}</TableCell>
                 <TableCell className="text-muted-foreground">{p.sku}</TableCell>
                 <TableCell>{p.categoryName ? <Badge variant="secondary">{p.categoryName}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
