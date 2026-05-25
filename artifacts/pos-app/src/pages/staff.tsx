@@ -329,6 +329,7 @@ export default function Staff() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
@@ -340,14 +341,17 @@ export default function Staff() {
   });
 
   const onSubmit = (data: z.infer<typeof schema>) => {
+    setSubmitError(null);
     const payload = { ...data, email: data.email || undefined, phone: data.phone || undefined };
     if (editingId !== null) {
       updateStaff.mutate({ id: editingId, data: payload }, {
-        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }); setEditingId(null); form.reset(); },
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }); setEditingId(null); form.reset(); setSubmitError(null); },
+        onError: (err: any) => setSubmitError(err?.message || "Failed to update staff member. Please try again."),
       });
     } else {
       createStaff.mutate({ data: payload }, {
-        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }); setIsCreateOpen(false); form.reset(); },
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() }); setIsCreateOpen(false); form.reset(); setSubmitError(null); },
+        onError: (err: any) => setSubmitError(err?.message || "Failed to add staff member. Please try again."),
       });
     }
   };
@@ -396,8 +400,13 @@ export default function Staff() {
             <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
           </FormItem>
         )} />
+        {submitError && (
+          <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{submitError}</p>
+        )}
         <Button type="submit" className="w-full" disabled={isEdit ? updateStaff.isPending : createStaff.isPending}>
-          {isEdit ? "Update Staff" : "Add Staff Member"}
+          {(isEdit ? updateStaff.isPending : createStaff.isPending)
+            ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{isEdit ? "Saving..." : "Adding..."}</>
+            : isEdit ? "Update Staff" : "Add Staff Member"}
         </Button>
       </form>
     </Form>
@@ -414,7 +423,7 @@ export default function Staff() {
           <Button variant="outline" onClick={() => setIsInviteOpen(true)} className="gap-2">
             <Mail className="w-4 h-4" /> Invite Staff
           </Button>
-          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+          <Dialog open={isCreateOpen} onOpenChange={(o) => { setIsCreateOpen(o); if (!o) setSubmitError(null); }}>
             <DialogTrigger asChild>
               <Button onClick={() => { setEditingId(null); form.reset({ name: "", email: "", phone: "", role: "Cashier", isActive: true }); }}>
                 <Plus className="w-4 h-4 mr-2" /> Add Staff
@@ -428,7 +437,7 @@ export default function Staff() {
         </div>
       </div>
 
-      <Dialog open={!!editingId} onOpenChange={o => !o && setEditingId(null)}>
+      <Dialog open={!!editingId} onOpenChange={o => { if (!o) { setEditingId(null); setSubmitError(null); } }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Edit Staff Member</DialogTitle></DialogHeader>
           {staffFormJsx(true)}
