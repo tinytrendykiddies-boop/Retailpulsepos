@@ -1,5 +1,15 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import heroImg from "@assets/Black_African_business_owner_using_a_modern_POS_terminal_in_a__1779730872541.jpg";
+import teamImg from "@assets/Diverse_African_tech_team_smiling_in_office,_text_'Meet_the_Te_1779730890757.jpg";
+import featureCloudImg from "@assets/African_business_owner_reviewing_secure_cloud_dashboard,_text__1779730919350.jpg";
+import featureReceiptImg from "@assets/African_cashier_handing_customer_a_receipt_with_discount_code,_1779730919364.jpg";
+import featureMobileImg from "@assets/African_entrepreneur_using_smartphone_showing_POS_dashboard,_t_1779730919366.jpg";
+import featureJoinImg from "@assets/African_retail_business_owner_smiling_confidently,_text_'Join__1779730919388.jpg";
+import testimonialImg1 from "@assets/Black_African_female_boutique_owner_smiling_beside_POS_termina_1779730988710.jpg";
+import testimonialImg2 from "@assets/Black_African_female_boutique_owner_smiling_beside_POS_termina_1779730988730.jpg";
+import holidayImg1 from "@assets/Festive_Nigerian_retail_shop_decorated_for_Christmas,_POS_term_1779731005134.jpg";
+import holidayImg2 from "@assets/Festive_Nigerian_retail_shop_decorated_for_Christmas,_POS_term_1779731005138.jpg";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -196,8 +206,8 @@ const FOOTER_LINKS = {
     { label: "Roadmap", href: "#" },
   ],
   Company: [
-    { label: "About Us", href: "#" },
-    { label: "Blog", href: "#" },
+    { label: "About Us", action: "about" },
+    { label: "Blog", action: "blog" },
     { label: "Careers", href: "#" },
     { label: "Press Kit", href: "#" },
     { label: "Partners", href: "#" },
@@ -306,7 +316,7 @@ export default function Landing() {
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-background pointer-events-none" />
         <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/3" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-20 text-center">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-12 text-center">
           <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-tight mb-6">
             The Smart POS for<br />
             <span className="text-primary">Modern Retailers</span>
@@ -317,7 +327,7 @@ export default function Landing() {
             all from one powerful dashboard built for Nigerian retail.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
             <Link href={`${BASE}/signup`}>
               <Button size="lg" className="h-12 px-8 text-base gap-2">
                 Start 7-Day Free Trial <ArrowRight className="w-4 h-4" />
@@ -326,6 +336,16 @@ export default function Landing() {
             <Button size="lg" variant="outline" className="h-12 px-8 text-base" onClick={() => scrollTo("demo")}>
               Watch Demo
             </Button>
+          </div>
+
+          {/* Hero banner image */}
+          <div className="relative max-w-4xl mx-auto rounded-2xl overflow-hidden shadow-2xl mb-14">
+            <img
+              src={heroImg}
+              alt="Nigerian business owner using RetailPulsePOS terminal in a retail store"
+              className="w-full h-auto object-cover"
+              loading="eager"
+            />
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl mx-auto">
@@ -358,6 +378,75 @@ export default function Landing() {
                 <p className="text-muted-foreground text-sm leading-relaxed">{f.description}</p>
               </div>
             ))}
+          </div>
+
+          {/* Feature highlight image grid */}
+          <div className="mt-16 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { src: featureCloudImg, alt: "Business owner reviewing secure cloud dashboard with analytics", caption: "Secure Cloud Dashboard" },
+              { src: featureReceiptImg, alt: "Cashier handing customer a receipt — smart receipts that boost sales", caption: "Smart Receipt Management" },
+              { src: featureMobileImg, alt: "Entrepreneur using smartphone to manage store POS dashboard anywhere", caption: "Manage From Anywhere" },
+              { src: featureJoinImg, alt: "Confident African retail business owner — join the future of retail", caption: "Join the Future of Retail" },
+            ].map(img => (
+              <div key={img.caption} className="group relative rounded-xl overflow-hidden shadow-md aspect-square">
+                <img
+                  src={img.src}
+                  alt={img.alt}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  loading="lazy"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <p className="absolute bottom-3 left-3 right-3 text-white text-sm font-semibold leading-snug">{img.caption}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ About Us ════════════════════════════════════════════════ */}
+      <section id="about" className="py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            <div className="relative rounded-2xl overflow-hidden shadow-xl aspect-[4/3]">
+              <img
+                src={teamImg}
+                alt="The diverse African tech team behind RetailPulsePOS smiling in the office"
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-primary/30 to-transparent" />
+              <div className="absolute bottom-6 left-6 right-6">
+                <span className="inline-block bg-white/90 text-primary text-sm font-semibold px-4 py-2 rounded-full shadow">
+                  Meet the Team Behind RetailPulsePOS
+                </span>
+              </div>
+            </div>
+            <div>
+              <Badge className="mb-4">About Us</Badge>
+              <h2 className="text-4xl font-bold tracking-tight mb-6">Built by retailers, for retailers</h2>
+              <p className="text-muted-foreground text-lg mb-6 leading-relaxed">
+                RetailPulsePOS was born out of frustration with slow, expensive, and foreign-built POS systems that
+                don't understand Nigerian retail. Our team of engineers and retail operators built a system that
+                speaks your language — in Naira, in your workflow, for your business.
+              </p>
+              <p className="text-muted-foreground text-lg mb-8 leading-relaxed">
+                From boutiques in Lagos to provisions stores in Kano, we're on a mission to give every Nigerian
+                retailer the tools that were previously only available to big chains.
+              </p>
+              <div className="grid grid-cols-2 gap-6">
+                {[
+                  { value: "2023", label: "Founded" },
+                  { value: "500+", label: "Active Stores" },
+                  { value: "₦2B+", label: "Sales Processed" },
+                  { value: "24/7", label: "Support Available" },
+                ].map(s => (
+                  <div key={s.label} className="bg-muted/40 rounded-xl p-4 border border-border">
+                    <div className="text-2xl font-bold text-primary">{s.value}</div>
+                    <div className="text-sm text-muted-foreground mt-0.5">{s.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -507,6 +596,47 @@ export default function Landing() {
               Hear from store owners who transformed their business with RetailPulse.
             </p>
           </div>
+
+          {/* Customer spotlight — two photo cards */}
+          <div className="grid md:grid-cols-2 gap-8 mb-12">
+            {[
+              {
+                img: testimonialImg1,
+                name: "Olaide Ajayi",
+                role: "Owner, TinyTrendyKiddies Fashion · Lagos",
+                body: "RetailPulse made stock management effortless. I can see exactly what's selling, reorder fast-moving items, and my end-of-month reports now take minutes instead of hours.",
+                stars: 5,
+              },
+              {
+                img: testimonialImg2,
+                name: "Ngozi Eze",
+                role: "Owner, Ngozi Boutique · Port Harcourt",
+                body: "The POS is so smooth — my cashiers picked it up in under an hour. I love getting daily revenue summaries and low-stock alerts without having to check manually.",
+                stars: 5,
+              },
+            ].map(t => (
+              <div key={t.name} className="bg-muted/40 rounded-2xl border border-border overflow-hidden flex flex-col sm:flex-row">
+                <div className="sm:w-44 flex-shrink-0 aspect-square sm:aspect-auto">
+                  <img
+                    src={t.img}
+                    alt={`${t.name} — happy RetailPulse customer`}
+                    className="w-full h-full object-cover object-top"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="p-6 flex flex-col gap-3 flex-1">
+                  <StarRating count={t.stars} />
+                  <p className="text-muted-foreground leading-relaxed flex-1 text-sm">"{t.body}"</p>
+                  <div>
+                    <div className="font-semibold">{t.name}</div>
+                    <div className="text-sm text-muted-foreground">{t.role}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Regular text testimonials */}
           <div className="grid md:grid-cols-3 gap-8">
             {TESTIMONIALS.map(t => (
               <div key={t.name} className="bg-muted/40 rounded-2xl p-8 border border-border flex flex-col gap-4">
@@ -569,6 +699,78 @@ export default function Landing() {
               chat on WhatsApp
             </a>
           </p>
+        </div>
+      </section>
+
+      {/* ══ Blog / Updates ══════════════════════════════════════════ */}
+      <section id="blog" className="py-24 bg-muted/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center mb-12">
+            <Badge className="mb-4">Retail Tips & Updates</Badge>
+            <h2 className="text-4xl font-bold tracking-tight mb-4">From the RetailPulse blog</h2>
+            <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+              Practical guides, seasonal strategies, and product news to help you run a smarter store.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {/* Photo blog cards */}
+            {[
+              {
+                img: holidayImg1,
+                date: "November 2024",
+                tag: "Seasonal Strategy",
+                title: "How to prepare your POS for the Christmas rush",
+                excerpt: "Stock up, staff up, and set up automatic reorder alerts before the festive season hits. Here's your 5-step holiday readiness checklist.",
+              },
+              {
+                img: holidayImg2,
+                date: "December 2024",
+                tag: "Business Growth",
+                title: "Turn festive foot traffic into repeat customers",
+                excerpt: "The holidays bring new shoppers to your store. Learn how to use RetailPulse's loyalty features to convert them into year-round regulars.",
+              },
+            ].map(post => (
+              <div key={post.title} className="bg-background rounded-2xl border border-border overflow-hidden hover:shadow-md transition-shadow flex flex-col">
+                <div className="aspect-video overflow-hidden">
+                  <img
+                    src={post.img}
+                    alt={post.title}
+                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="p-6 flex flex-col gap-3 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="text-xs">{post.tag}</Badge>
+                    <span className="text-xs text-muted-foreground">{post.date}</span>
+                  </div>
+                  <h3 className="font-semibold text-lg leading-snug">{post.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed flex-1">{post.excerpt}</p>
+                  <a href="mailto:hello@retailpulsepos.com" className="text-primary text-sm font-medium hover:underline inline-flex items-center gap-1">
+                    Read more <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            ))}
+
+            {/* Text-only "newsletter" card */}
+            <div className="bg-primary rounded-2xl p-8 flex flex-col justify-between text-primary-foreground">
+              <div>
+                <Badge className="mb-4 bg-white/20 text-white border-0 hover:bg-white/30">Newsletter</Badge>
+                <h3 className="text-2xl font-bold mb-3 leading-snug">Get retail tips in your inbox</h3>
+                <p className="text-primary-foreground/80 text-sm leading-relaxed mb-6">
+                  Join 1,000+ Nigerian store owners who receive our weekly round-up of retail strategies,
+                  product updates, and growth ideas.
+                </p>
+              </div>
+              <Link href={`${BASE}/signup`}>
+                <Button className="w-full bg-white text-primary hover:bg-white/90" size="lg">
+                  Start Free Trial → Get Tips
+                </Button>
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
