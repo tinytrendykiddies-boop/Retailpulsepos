@@ -561,7 +561,7 @@ export default function Landing() {
           </div>
           <p className="text-center text-muted-foreground text-sm mt-8">
             Still have questions?{" "}
-            <a href="mailto:hello@retailpulsepos.com" className="text-primary font-medium hover:underline">
+            <a href="mailto:support@retailpulsepos.com" className="text-primary font-medium hover:underline">
               Email our support team
             </a>
             {" "}or{" "}
@@ -656,7 +656,7 @@ export default function Landing() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Mail className="w-3.5 h-3.5 text-primary" />
-                  <a href="mailto:support@retailpulse.com" className="hover:text-foreground transition-colors">support@retailpulse.com</a>
+                  <a href="mailto:support@retailpulsepos.com" className="hover:text-foreground transition-colors">support@retailpulsepos.com</a>
                 </li>
                 <li className="flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 text-primary" />

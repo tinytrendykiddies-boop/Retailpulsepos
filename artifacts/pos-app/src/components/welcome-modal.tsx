@@ -89,7 +89,7 @@ export function WelcomeModal() {
             Let's get started <ArrowRight className="w-4 h-4" />
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Questions? Reach us at <span className="font-medium">support@retailpulse.app</span>
+            Questions? Reach us at <span className="font-medium">support@retailpulsepos.com</span>
           </p>
         </div>
       </DialogContent>
