@@ -121,26 +121,31 @@ router.post("/", async (req, res) => {
 
   const orderNumber = generateOrderNumber();
   const storeId = req.user!.storeId;
-  const [purchase] = await db.insert(purchasesTable).values({
-    storeId,
-    orderNumber,
-    supplierId,
-    totalAmount: String(totalAmount),
-    status: "pending",
-    notes: notes ?? null,
-    expectedDate: expectedDate ? new Date(expectedDate) : null,
-  }).returning();
 
-  for (const item of items) {
-    await db.insert(purchaseItemsTable).values({
-      purchaseId: purchase.id,
-      productId: item.productId ?? 0,
-      customProductName: item.customProductName ?? null,
-      quantity: item.quantity,
-      unitCost: String(item.unitCost),
-      total: String(item.quantity * item.unitCost),
-    });
-  }
+  const purchase = await db.transaction(async (tx) => {
+    const [newPurchase] = await tx.insert(purchasesTable).values({
+      storeId,
+      orderNumber,
+      supplierId,
+      totalAmount: String(totalAmount),
+      status: "pending",
+      notes: notes ?? null,
+      expectedDate: expectedDate ? new Date(expectedDate) : null,
+    }).returning();
+
+    for (const item of items) {
+      await tx.insert(purchaseItemsTable).values({
+        purchaseId: newPurchase.id,
+        productId: item.productId ?? 0,
+        customProductName: item.customProductName ?? null,
+        quantity: item.quantity,
+        unitCost: String(item.unitCost),
+        total: String(item.quantity * item.unitCost),
+      });
+    }
+
+    return newPurchase;
+  });
 
   return res.status(201).json(await formatPurchaseDetail(purchase));
 });
@@ -170,15 +175,14 @@ router.patch("/:id", async (req, res) => {
     .returning();
   if (!purchase) return res.status(404).json({ error: "Not found" });
 
-  // When status → received, add stock for tracked products only
+  // When status → received, atomically add stock for tracked products only
   if (parsed.data.status === "received") {
     const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, purchase.id));
     for (const item of items) {
       if (item.productId > 0) {
-        const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
-        if (product) {
-          await db.update(productsTable).set({ stock: product.stock + item.quantity }).where(eq(productsTable.id, item.productId));
-        }
+        await db.update(productsTable)
+          .set({ stock: sql`${productsTable.stock} + ${item.quantity}` })
+          .where(eq(productsTable.id, item.productId));
       }
     }
   }

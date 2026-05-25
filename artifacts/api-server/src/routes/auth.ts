@@ -160,10 +160,6 @@ router.post("/forgot-password", async (req, res) => {
 
   if (!sent) {
     req.log.warn({ userId: user.id }, "SMTP not configured — password reset link generated but not sent");
-    // In dev / no-SMTP mode, return the link so it can still be used
-    if (process.env.NODE_ENV !== "production") {
-      return res.json({ message: "SMTP not configured. Use this link to reset:", resetLink });
-    }
   }
 
   return res.json({ message: "If that email is registered, a reset link has been sent." });

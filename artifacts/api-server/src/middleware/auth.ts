@@ -21,7 +21,8 @@ declare global {
   }
 }
 
-const JWT_SECRET = process.env.SESSION_SECRET || "retailpulse-secret-key";
+if (!process.env.SESSION_SECRET) throw new Error("SESSION_SECRET environment variable is required");
+const JWT_SECRET = process.env.SESSION_SECRET as string;
 
 export function signToken(payload: AuthUser): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });

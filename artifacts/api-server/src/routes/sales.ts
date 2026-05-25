@@ -121,35 +121,37 @@ router.post("/", async (req, res) => {
     ? String(rawAmountPaid !== undefined ? Number(rawAmountPaid) : 0)
     : null;
 
-  const [sale] = await db.insert(salesTable).values({
-    storeId,
-    receiptNumber,
-    staffId: staffId ?? null,
-    customerId,
-    totalAmount: String(totalAmount),
-    amountPaid,
-    discount: String(discount),
-    tax: String(tax),
-    paymentMethod,
-    status: "completed",
-    notes: notes ?? null,
-  }).returning();
+  const sale = await db.transaction(async (tx) => {
+    const [newSale] = await tx.insert(salesTable).values({
+      storeId,
+      receiptNumber,
+      staffId: staffId ?? null,
+      customerId,
+      totalAmount: String(totalAmount),
+      amountPaid,
+      discount: String(discount),
+      tax: String(tax),
+      paymentMethod,
+      status: "completed",
+      notes: notes ?? null,
+    }).returning();
 
-  for (const item of items) {
-    await db.insert(saleItemsTable).values({
-      saleId: sale.id,
-      productId: item.productId,
-      quantity: item.quantity,
-      unitPrice: String(item.unitPrice),
-      total: String(item.quantity * item.unitPrice),
-    });
-    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
-    if (product) {
-      await db.update(productsTable)
-        .set({ stock: Math.max(0, product.stock - item.quantity) })
+    for (const item of items) {
+      await tx.insert(saleItemsTable).values({
+        saleId: newSale.id,
+        productId: item.productId,
+        quantity: item.quantity,
+        unitPrice: String(item.unitPrice),
+        total: String(item.quantity * item.unitPrice),
+      });
+      // Atomic decrement — no read-then-write race condition
+      await tx.update(productsTable)
+        .set({ stock: sql`GREATEST(0, ${productsTable.stock} - ${item.quantity})` })
         .where(eq(productsTable.id, item.productId));
     }
-  }
+
+    return newSale;
+  });
 
   return res.status(201).json(await formatSaleDetail(sale));
 });

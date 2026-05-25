@@ -71,10 +71,12 @@ router.patch("/stores/:id", async (req, res) => {
   return res.json({ id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString(), isActive: store.isActive });
 });
 
-// DELETE /api/admin/products - clear ALL products (use with caution; products are not store-scoped)
-router.delete("/products", async (req, res) => {
+// DELETE /api/admin/stores/:id/products - clear all products for a specific store only
+router.delete("/stores/:id/products", async (req, res) => {
   if (!isSuperAdmin(req)) return res.status(403).json({ error: "Super admin only" });
-  const result = await db.delete(productsTable).returning({ id: productsTable.id });
+  const storeId = Number(req.params.id);
+  if (!storeId || isNaN(storeId)) return res.status(400).json({ error: "Invalid store id" });
+  const result = await db.delete(productsTable).where(eq(productsTable.storeId, storeId)).returning({ id: productsTable.id });
   return res.json({ deleted: result.length });
 });
 
