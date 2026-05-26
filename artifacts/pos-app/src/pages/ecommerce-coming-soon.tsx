@@ -208,16 +208,47 @@ export default function EcommerceComingSoon() {
           </div>
 
           {status === "success" ? (
-            <div className="text-center py-12">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle className="w-8 h-8 text-emerald-500" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">You're on the list!</h3>
-              <p className="text-slate-500 mb-6">We'll email you as soon as we launch. Thank you for believing in RetailPulse E-Commerce.</p>
+            <div
+              style={{
+                background: "linear-gradient(to bottom right, #0a3d62, #3c6382)",
+                color: "white",
+                minHeight: "100vh",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                alignItems: "center",
+                textAlign: "center",
+                padding: "50px 20px",
+                marginTop: "-80px",
+                marginLeft: "calc(-50vw + 50%)",
+                marginRight: "calc(-50vw + 50%)",
+                width: "100vw",
+              }}
+            >
+              <img src={LOGO} alt="RetailPulsePOS Logo" style={{ width: 120, marginBottom: 20, borderRadius: 16 }} />
+              <h1 style={{ fontSize: "2.2em", marginBottom: 15, color: "#f6b93b" }}>Thank You for Joining!</h1>
+              <p style={{ fontSize: "1.2em", marginBottom: 20 }}>
+                Your details have been saved successfully.<br />
+                You're now on the <strong>RetailPulse E-Commerce Waitlist</strong>.
+              </p>
+              <p style={{ fontSize: "1em", marginBottom: 30, color: "#dff9fb" }}>
+                We'll notify you by email once the platform launches.<br />
+                Together, we're empowering retailers and communities online.
+              </p>
               <Link href="/signup">
-                <Button variant="outline" className="gap-2">
-                  Start your free POS trial now <ArrowRight className="w-4 h-4" />
-                </Button>
+                <a
+                  style={{
+                    background: "#f6b93b",
+                    color: "#0a3d62",
+                    fontWeight: "bold",
+                    padding: "12px 25px",
+                    borderRadius: 5,
+                    textDecoration: "none",
+                    display: "inline-block",
+                  }}
+                >
+                  Start Your Free POS Trial →
+                </a>
               </Link>
             </div>
           ) : (
