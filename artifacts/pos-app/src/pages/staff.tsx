@@ -329,6 +329,8 @@ export default function Staff() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [resetResult, setResetResult] = useState<{ name: string; email: string; tempPassword: string } | null>(null);
+  const [resetting, setResetting] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -359,6 +361,26 @@ export default function Staff() {
   const handleEdit = (s: any) => {
     setEditingId(s.id);
     form.reset({ name: s.name, email: s.email || "", phone: s.phone || "", role: s.role, isActive: s.isActive });
+  };
+
+  const handleResetPassword = async (s: any) => {
+    if (!confirm(`Reset password for ${s.name}? They will need to use a new temporary password to sign in.`)) return;
+    setResetting(s.id);
+    try {
+      const res = await fetch(`${BASE}/api/auth/reset-staff-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ userId: s.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      setResetResult({ name: data.name, email: data.email, tempPassword: data.tempPassword });
+    } catch (err: any) {
+      alert(err.message || "Could not reset password");
+    } finally {
+      setResetting(null);
+    }
   };
 
   const handleDelete = (id: number) => {
@@ -453,6 +475,39 @@ export default function Staff() {
         </DialogContent>
       </Dialog>
 
+      {/* Reset Password Result */}
+      <Dialog open={!!resetResult} onOpenChange={(o) => !o && setResetResult(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><KeyRound className="w-5 h-5 text-amber-500" /> Password Reset</DialogTitle>
+          </DialogHeader>
+          {resetResult && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Share these new login credentials with <strong>{resetResult.name}</strong>. The old password no longer works.</p>
+              <div className="rounded-lg border bg-muted/40 p-4 space-y-2 text-sm">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">Email:</span>
+                  <span className="font-medium">{resetResult.email}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">New Password:</span>
+                  <span className="font-mono font-bold text-primary text-base">{resetResult.tempPassword}</span>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button className="flex-1 gap-2" variant="outline" onClick={() => {
+                  const text = `RetailPulse Login\nEmail: ${resetResult.email}\nPassword: ${resetResult.tempPassword}`;
+                  navigator.clipboard.writeText(text);
+                }}>
+                  <Copy className="w-4 h-4" /> Copy Credentials
+                </Button>
+                <Button className="flex-1" onClick={() => setResetResult(null)}>Done</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <div className="border rounded-md">
         <Table>
           <TableHeader>
@@ -495,8 +550,13 @@ export default function Staff() {
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => handleEdit(s)}><Edit className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDelete(s.id)}><Trash2 className="w-4 h-4" /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => handleEdit(s)} title="Edit"><Edit className="w-4 h-4" /></Button>
+                    {s.email && (
+                      <Button variant="ghost" size="icon" title="Reset Password" disabled={resetting === s.id} onClick={() => handleResetPassword(s)}>
+                        {resetting === s.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4 text-amber-500" />}
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon" className="text-destructive" title="Delete" onClick={() => handleDelete(s.id)}><Trash2 className="w-4 h-4" /></Button>
                   </div>
                 </TableCell>
               </TableRow>

@@ -505,4 +505,33 @@ router.post("/invite", requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/auth/reset-staff-password
+// Admin resets a staff member's password and gets a new temp password back
+router.post("/reset-staff-password", requireAuth, async (req, res) => {
+  try {
+    if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
+      return res.status(403).json({ error: "Only admins can reset staff passwords" });
+    }
+    const { userId } = req.body;
+    if (!userId) return res.status(400).json({ error: "userId is required" });
+
+    // Staff must belong to the same store
+    const [target] = await db.select().from(usersTable).where(
+      and(eq(usersTable.id, Number(userId)), eq(usersTable.storeId, req.user!.storeId))
+    );
+    if (!target) return res.status(404).json({ error: "Staff member not found" });
+
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    const tempPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+    await db.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, target.id));
+
+    return res.json({ tempPassword, email: target.email, name: target.name });
+  } catch (err: any) {
+    req.log.error({ err }, "reset-staff-password error");
+    return res.status(500).json({ error: "Could not reset password. Please try again." });
+  }
+});
+
 export default router;
