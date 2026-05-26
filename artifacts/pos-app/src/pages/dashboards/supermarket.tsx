@@ -106,7 +106,7 @@ export default function SupermarketDashboard() {
         <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">Quick Actions</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "New Sale", href: "/sales/new", icon: ShoppingCart, color: "bg-emerald-50 border-emerald-200 hover:bg-emerald-100" },
+            { label: "POS / New Sale", href: "/sales/new", icon: ShoppingCart, color: "bg-emerald-50 border-emerald-200 hover:bg-emerald-100" },
             { label: "Add Product", href: "/inventory?add=1", icon: Package, color: "bg-blue-50 border-blue-200 hover:bg-blue-100" },
             { label: "Purchase Order", href: "/purchases?add=1", icon: Truck, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },
             { label: "Expenses", href: "/expenses", icon: Receipt, color: "bg-purple-50 border-purple-200 hover:bg-purple-100" },

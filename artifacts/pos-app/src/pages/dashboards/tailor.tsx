@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Scissors, Package, TrendingUp, Users, BarChart3,
-  ArrowRight, ShoppingBag, Layers,
+  ArrowRight, ShoppingBag, Layers, ShoppingCart,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -110,7 +110,7 @@ export default function TailorDashboard() {
         <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">Quick Actions</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "New Order", href: "/sales/new", icon: Scissors, color: "bg-teal-50 border-teal-200 hover:bg-teal-100" },
+            { label: "POS / New Sale", href: "/sales/new", icon: ShoppingCart, color: "bg-teal-50 border-teal-200 hover:bg-teal-100" },
             { label: "Fabric Stock", href: "/inventory", icon: Package, color: "bg-indigo-50 border-indigo-200 hover:bg-indigo-100" },
             { label: "Clients", href: "/customers", icon: Users, color: "bg-blue-50 border-blue-200 hover:bg-blue-100" },
             { label: "Expenses", href: "/expenses", icon: Layers, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },

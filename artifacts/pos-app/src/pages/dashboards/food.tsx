@@ -104,7 +104,7 @@ export default function FoodDashboard() {
         <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">Quick Actions</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "New Order", href: "/sales/new", icon: ShoppingCart, color: "bg-red-50 border-red-200 hover:bg-red-100" },
+            { label: "POS / New Sale", href: "/sales/new", icon: ShoppingCart, color: "bg-red-50 border-red-200 hover:bg-red-100" },
             { label: "Daily Sales", href: "/sales", icon: BarChart3, color: "bg-orange-50 border-orange-200 hover:bg-orange-100" },
             { label: "Add Expense", href: "/expenses?add=1", icon: Receipt, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },
             { label: "Staff Rota", href: "/attendance", icon: Clock, color: "bg-blue-50 border-blue-200 hover:bg-blue-100", mgr: true },

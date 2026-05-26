@@ -108,7 +108,7 @@ export default function SalonDashboard() {
         <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">Quick Actions</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "New Booking", href: "/sales/new", icon: CalendarDays, color: "bg-pink-50 border-pink-200 hover:bg-pink-100" },
+            { label: "POS / New Sale", href: "/sales/new", icon: ShoppingCart, color: "bg-pink-50 border-pink-200 hover:bg-pink-100" },
             { label: "Client Check-in", href: "/customers", icon: UserCheck, color: "bg-purple-50 border-purple-200 hover:bg-purple-100" },
             { label: "Staff Schedule", href: "/attendance", icon: Clock, color: "bg-blue-50 border-blue-200 hover:bg-blue-100", mgr: true },
             { label: "Expenses", href: "/expenses", icon: Receipt, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },
