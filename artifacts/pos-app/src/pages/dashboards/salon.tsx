@@ -111,7 +111,7 @@ export default function SalonDashboard() {
             { label: "New Booking", href: "/sales/new", icon: CalendarDays, color: "bg-pink-50 border-pink-200 hover:bg-pink-100" },
             { label: "Client Check-in", href: "/customers", icon: UserCheck, color: "bg-purple-50 border-purple-200 hover:bg-purple-100" },
             { label: "Staff Schedule", href: "/attendance", icon: Clock, color: "bg-blue-50 border-blue-200 hover:bg-blue-100", mgr: true },
-            { label: "Revenue Report", href: "/reports", icon: BarChart3, color: "bg-emerald-50 border-emerald-200 hover:bg-emerald-100", mgr: true },
+            { label: "Expenses", href: "/expenses", icon: Receipt, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },
           ].filter((a: any) => !a.mgr || isManager).map(a => (
             <Link key={a.label} href={a.href}>
               <div className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${a.color}`}>
