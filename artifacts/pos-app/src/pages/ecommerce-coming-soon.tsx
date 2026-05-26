@@ -233,7 +233,7 @@ export default function EcommerceComingSoon() {
                 You're now on the <strong>RetailPulsePOS E‑Commerce Waitlist</strong>.
               </p>
               <p style={{ fontSize: "1em", marginBottom: 30, color: "#dff9fb" }}>
-                We'll notify you by email once the platform launches.<br />
+                We'll notify you by email and SMS once the platform launches.<br />
                 Together, we're empowering retailers and communities online.
               </p>
               <Link href="/signup">
