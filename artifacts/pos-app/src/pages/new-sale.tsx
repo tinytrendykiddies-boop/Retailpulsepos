@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useListProducts, useListStaff, getListSalesQueryKey } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X } from "lucide-react";
 import { Link } from "wouter";
 import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
 
@@ -20,6 +21,77 @@ type CartItem = {
   quantity: number;
   unitPrice: number;
 };
+
+function BarcodeScannerDialog({ onScan, onClose }: { onScan: (barcode: string) => void; onClose: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [error, setError] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const stopRef = useRef<{ stop: () => void } | null>(null);
+
+  useEffect(() => {
+    let done = false;
+    setScanning(true);
+
+    (async () => {
+      try {
+        const { BrowserMultiFormatReader } = await import("@zxing/browser");
+        const reader = new BrowserMultiFormatReader();
+        if (!videoRef.current) return;
+        const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+          if (done) return;
+          if (result) {
+            done = true;
+            controls?.stop();
+            onScan(result.getText());
+          }
+          if (err && !(err.message?.includes("No MultiFormat"))) {
+            setError("Camera error. Make sure camera access is allowed.");
+          }
+        });
+        stopRef.current = controls;
+      } catch {
+        setError("Camera access denied or not available on this device.");
+      } finally {
+        setScanning(false);
+      }
+    })();
+
+    return () => { stopRef.current?.stop(); };
+  }, []);
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm w-full">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><ScanBarcode className="w-5 h-5" /> Scan Barcode</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          {error ? (
+            <div className="rounded-xl bg-destructive/10 text-destructive text-sm px-4 py-3">{error}</div>
+          ) : (
+            <>
+              <div className="relative rounded-xl overflow-hidden bg-black aspect-video">
+                <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                {scanning && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-48 h-32 border-2 border-white/70 rounded-lg relative">
+                      <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-primary rounded-tl" />
+                      <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-primary rounded-tr" />
+                      <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-primary rounded-bl" />
+                      <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-primary rounded-br" />
+                    </div>
+                  </div>
+                )}
+              </div>
+              <p className="text-center text-sm text-muted-foreground">Point camera at a barcode or QR code</p>
+            </>
+          )}
+          <Button variant="outline" className="w-full" onClick={onClose}>Cancel</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function NewSale() {
   const [, setLocation] = useLocation();
@@ -45,6 +117,8 @@ export default function NewSale() {
   const [tax, setTax] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState<{ receiptNumber: string; total: number; isCredit: boolean; balance: number } | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [barcodeNotFound, setBarcodeNotFound] = useState("");
 
   const filteredProducts = products?.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase())
@@ -57,6 +131,18 @@ export default function NewSale() {
       if (existing) return prev.map(i => i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i);
       return [...prev, { productId: product.id, productName: product.name, quantity: 1, unitPrice: Number(product.price) }];
     });
+  };
+
+  const handleBarcodeScan = (barcode: string) => {
+    setShowScanner(false);
+    setBarcodeNotFound("");
+    const found = products?.find(p => p.sku === barcode || p.sku.toLowerCase() === barcode.toLowerCase());
+    if (found) {
+      addToCart(found);
+    } else {
+      setBarcodeNotFound(`No product found for barcode: ${barcode}`);
+      setTimeout(() => setBarcodeNotFound(""), 4000);
+    }
   };
 
   const updateQty = (productId: number, qty: number) => {
@@ -154,6 +240,8 @@ export default function NewSale() {
 
   return (
     <div className="space-y-6">
+      {showScanner && <BarcodeScannerDialog onScan={handleBarcodeScan} onClose={() => setShowScanner(false)} />}
+
       <div>
         <h1 className="text-3xl font-bold tracking-tight">New Sale</h1>
         <p className="text-muted-foreground mt-1">Add products and complete the transaction.</p>
@@ -162,10 +250,20 @@ export default function NewSale() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Product list */}
         <div className="lg:col-span-3 space-y-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="Search products by name or SKU..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input placeholder="Search products by name or SKU..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+            </div>
+            <Button variant="outline" size="icon" onClick={() => setShowScanner(true)} title="Scan barcode">
+              <ScanBarcode className="w-4 h-4" />
+            </Button>
           </div>
+          {barcodeNotFound && (
+            <div className="flex items-center gap-2 bg-destructive/10 text-destructive text-sm px-3 py-2 rounded-lg">
+              <X className="w-4 h-4 shrink-0" />{barcodeNotFound}
+            </div>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[500px] overflow-y-auto pr-1">
             {loadingProducts ? (
               <div className="col-span-full flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>

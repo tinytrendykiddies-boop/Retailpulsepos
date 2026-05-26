@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart } from "lucide-react";
+import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart, MessageCircle } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -219,6 +219,20 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
                 {sharing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Share2 className="w-3.5 h-3.5" />}
                 Share
               </Button>
+              {sale && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                  onClick={() => {
+                    const items = (sale.items ?? []).map(i => `• ${i.productName} x${i.quantity} = ₦${Number(i.total).toFixed(2)}`).join("\n");
+                    const text = `*Receipt from ${storeName}*\nReceipt #${sale.receiptNumber}\nDate: ${format(new Date(sale.createdAt), "MMM d, yyyy h:mm a")}\n\n${items}\n\n*Total: ₦${Number(sale.totalAmount).toFixed(2)}*\nPayment: ${sale.paymentMethod}\n\nThank you! 🛒`;
+                    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+                  }}
+                >
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                </Button>
+              )}
             </div>
           )}
         </DialogHeader>

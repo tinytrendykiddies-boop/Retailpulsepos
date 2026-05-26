@@ -46,6 +46,9 @@ export default defineConfig({
         ]
       : []),
   ],
+  define: {
+    "import.meta.env.VITE_PAYSTACK_PUBLIC_KEY": JSON.stringify(process.env.PAYSTACK_PUBLIC_KEY || ""),
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),

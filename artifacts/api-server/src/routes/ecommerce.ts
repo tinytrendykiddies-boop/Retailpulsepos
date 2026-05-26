@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { sql, eq, and, desc } from "drizzle-orm";
-import { onlineStoresTable, onlineProductsTable, onlineOrdersTable, onlineOrderItemsTable } from "@workspace/db/schema";
+import { sql, eq, and, desc, sum, count } from "drizzle-orm";
+import { onlineStoresTable, onlineProductsTable, onlineOrdersTable, onlineOrderItemsTable, productsTable, storesTable, usersTable } from "@workspace/db/schema";
 import { requireAuth, requireSubscription } from "../middleware/auth";
-import { sendWaitlistConfirmationEmail } from "../lib/email";
+import { sendWaitlistConfirmationEmail, sendNewOrderEmail } from "../lib/email";
 
 const router = Router();
 
@@ -117,6 +117,48 @@ router.post("/store/:slug/order", async (req, res) => {
       }))
     );
 
+    // Inventory sync — deduct from POS products table where productId is linked
+    for (const { product, qty } of resolvedItems) {
+      if (product.productId) {
+        await db.execute(sql`
+          UPDATE products SET stock = GREATEST(stock - ${qty}, 0)
+          WHERE id = ${product.productId} AND store_id = ${store.storeId}
+        `);
+      }
+      // Also deduct from online_products stock
+      await db.execute(sql`
+        UPDATE online_products SET stock = GREATEST(stock - ${qty}, 0)
+        WHERE id = ${product.id}
+      `);
+    }
+
+    // Email notification to merchant (fire and forget)
+    try {
+      const [merchantUser] = await db.select().from(usersTable)
+        .where(and(eq(usersTable.storeId, store.storeId), eq(usersTable.role, "admin")))
+        .limit(1);
+      const [storeRow] = await db.select().from(storesTable).where(eq(storesTable.id, store.storeId)).limit(1);
+      if (merchantUser && storeRow) {
+        sendNewOrderEmail({
+          merchantEmail: merchantUser.email,
+          merchantName: merchantUser.name,
+          storeName: store.displayName,
+          orderId: order.id,
+          customerName,
+          customerEmail,
+          customerPhone: customerPhone || null,
+          deliveryAddress: deliveryAddress || null,
+          total,
+          notes: notes || null,
+          items: resolvedItems.map(({ product, qty }) => ({
+            name: product.name,
+            quantity: qty,
+            price: Number(product.price),
+          })),
+        }).catch(() => {});
+      }
+    } catch { /* non-critical */ }
+
     return res.status(201).json({ orderId: order.id, total, paystackRef: order.paystackRef });
   } catch (err) {
     req.log.error({ err }, "order create failed");
@@ -140,6 +182,45 @@ router.patch("/store/:slug/order/:id/payment", async (req, res) => {
 });
 
 // ─── MERCHANT ROUTES (auth + subscription) ───────────────────────────────────
+
+// GET /api/ecommerce/my-stats — merchant analytics summary
+router.get("/my-stats", requireAuth, requireSubscription, async (req, res) => {
+  try {
+    const storeId = req.user!.storeId;
+    const [totals] = await db.execute(sql`
+      SELECT
+        COUNT(*) AS total_orders,
+        COALESCE(SUM(total), 0) AS total_revenue,
+        COUNT(*) FILTER (WHERE status = 'pending') AS pending_orders,
+        COUNT(*) FILTER (WHERE status = 'delivered') AS delivered_orders,
+        COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid_orders
+      FROM online_orders WHERE store_id = ${storeId}
+    `).then(r => r.rows as any[]);
+
+    const [productCount] = await db.execute(sql`
+      SELECT COUNT(*) AS count FROM online_products WHERE store_id = ${storeId}
+    `).then(r => r.rows as any[]);
+
+    const recentOrders = await db.execute(sql`
+      SELECT id, customer_name, total, status, payment_status, created_at
+      FROM online_orders WHERE store_id = ${storeId}
+      ORDER BY created_at DESC LIMIT 5
+    `).then(r => r.rows);
+
+    return res.json({
+      totalOrders: Number(totals?.total_orders ?? 0),
+      totalRevenue: Number(totals?.total_revenue ?? 0),
+      pendingOrders: Number(totals?.pending_orders ?? 0),
+      deliveredOrders: Number(totals?.delivered_orders ?? 0),
+      paidOrders: Number(totals?.paid_orders ?? 0),
+      productCount: Number(productCount?.count ?? 0),
+      recentOrders,
+    });
+  } catch (err) {
+    req.log.error({ err }, "my-stats failed");
+    return res.status(500).json({ error: "Failed to load stats" });
+  }
+});
 
 // GET /api/ecommerce/my-store — get merchant's online store setup
 router.get("/my-store", requireAuth, requireSubscription, async (req, res) => {

@@ -11,6 +11,18 @@ import { formatCurrency } from "@/lib/currency";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const LOGO = `${import.meta.env.BASE_URL}logo.png`;
+const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "";
+
+function loadPaystack(): Promise<void> {
+  if ((window as any).PaystackPop) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://js.paystack.co/v1/inline.js";
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("Failed to load Paystack"));
+    document.head.appendChild(s);
+  });
+}
 
 interface Product {
   id: number; name: string; description: string | null; price: string;
@@ -73,6 +85,7 @@ export default function Storefront() {
     e.preventDefault();
     setPlacing(true); setOrderError("");
     try {
+      // Step 1: create order (pending payment)
       const res = await fetch(`${BASE}/api/ecommerce/store/${slug}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -82,8 +95,42 @@ export default function Storefront() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) { setOrderError(data.error || "Failed to place order"); return; }
-      setOrderId(data.orderId);
+      if (!res.ok) { setOrderError(data.error || "Failed to place order"); setPlacing(false); return; }
+
+      const createdOrderId: number = data.orderId;
+
+      // Step 2: if Paystack key is available, collect payment
+      if (PAYSTACK_KEY) {
+        try {
+          await loadPaystack();
+          await new Promise<void>((resolve, reject) => {
+            const handler = (window as any).PaystackPop.setup({
+              key: PAYSTACK_KEY,
+              email: form.customerEmail,
+              amount: Math.round(cartTotal * 100), // kobo
+              currency: "NGN",
+              ref: `rp-order-${createdOrderId}-${Date.now()}`,
+              metadata: { orderId: createdOrderId, storeName: store?.displayName, customerName: form.customerName },
+              callback: async (response: { reference: string }) => {
+                // Mark order as paid
+                await fetch(`${BASE}/api/ecommerce/store/${slug}/order/${createdOrderId}/payment`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ paystackRef: response.reference, status: "paid" }),
+                }).catch(() => {});
+                resolve();
+              },
+              onClose: () => {
+                // User closed popup — order exists but unpaid; still show success (merchant contacts them)
+                resolve();
+              },
+            });
+            handler.openIframe();
+          });
+        } catch { /* Paystack failed to load — still show success */ }
+      }
+
+      setOrderId(createdOrderId);
       setCart([]);
       setStep("success");
     } catch { setOrderError("Network error. Please try again."); }

@@ -158,6 +158,88 @@ export async function sendEmailVerificationCode({
   }
 }
 
+export async function sendNewOrderEmail({
+  merchantEmail, merchantName, storeName, orderId, customerName, customerEmail,
+  customerPhone, deliveryAddress, items, total, notes,
+}: {
+  merchantEmail: string; merchantName: string; storeName: string; orderId: number;
+  customerName: string; customerEmail: string; customerPhone: string | null;
+  deliveryAddress: string | null; total: number; notes: string | null;
+  items: { name: string; quantity: number; price: number }[];
+}) {
+  const t = getTransporter();
+  if (!t) return;
+  const itemRows = items.map(i =>
+    `<div class="cred-row"><span class="cred-label">${i.name} × ${i.quantity}</span><span class="cred-val">₦${(i.price * i.quantity).toLocaleString("en-NG", { minimumFractionDigits: 2 })}</span></div>`
+  ).join("");
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: merchantEmail,
+      subject: `🛒 New Online Order #${orderId} — ${storeName}`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(135deg,#065f46,#059669)">
+          <h1>📦 New Order!</h1>
+          <p>${storeName} — Order #${orderId}</p>
+        </div>
+        <div class="body">
+          <h2>Hi ${merchantName}, you got a new order!</h2>
+          <p>A customer just placed an order on your online store. Log in to confirm and process it.</p>
+          <div class="cred">
+            <div class="cred-row"><span class="cred-label">Order #</span><span class="cred-val">${orderId}</span></div>
+            <div class="cred-row"><span class="cred-label">Customer</span><span class="cred-val">${customerName}</span></div>
+            <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${customerEmail}</span></div>
+            ${customerPhone ? `<div class="cred-row"><span class="cred-label">Phone</span><span class="cred-val">${customerPhone}</span></div>` : ""}
+            ${deliveryAddress ? `<div class="cred-row"><span class="cred-label">Address</span><span class="cred-val">${deliveryAddress}</span></div>` : ""}
+          </div>
+          <p style="margin-top:16px;font-weight:600;color:#111827">Items Ordered:</p>
+          <div class="cred">${itemRows}
+            <div class="cred-row" style="border-top:2px solid #e5e7eb;margin-top:4px;padding-top:8px"><span class="cred-label" style="font-weight:700">Total</span><span class="cred-val" style="font-size:16px;color:#059669">₦${total.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</span></div>
+          </div>
+          ${notes ? `<p style="font-size:13px;color:#6b7280;margin-top:8px">Customer note: <em>${notes}</em></p>` : ""}
+          <a href="${APP_URL}/ecommerce" class="btn" style="background:#059669;margin-top:16px">View Order in Dashboard →</a>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send new order email:", err);
+  }
+}
+
+export async function sendLowStockAlert({
+  merchantEmail, storeName, products,
+}: {
+  merchantEmail: string; storeName: string;
+  products: { name: string; stock: number; reorderLevel: number }[];
+}) {
+  const t = getTransporter();
+  if (!t) return;
+  const rows = products.map(p =>
+    `<div class="cred-row"><span class="cred-label">${p.name}</span><span class="cred-val" style="color:#dc2626">${p.stock} left (reorder at ${p.reorderLevel})</span></div>`
+  ).join("");
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: merchantEmail,
+      subject: `⚠️ Low Stock Alert — ${products.length} item${products.length > 1 ? "s" : ""} running low at ${storeName}`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(135deg,#92400e,#d97706)">
+          <h1>⚠️ Low Stock Alert</h1>
+          <p>${storeName}</p>
+        </div>
+        <div class="body">
+          <h2>Stock Running Low!</h2>
+          <p>The following ${products.length === 1 ? "product is" : "products are"} at or below their reorder level at <strong>${storeName}</strong>. Time to restock!</p>
+          <div class="cred">${rows}</div>
+          <a href="${APP_URL}/inventory" class="btn" style="background:#d97706;margin-top:16px">Go to Inventory →</a>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send low stock alert:", err);
+  }
+}
+
 export async function sendStaffInviteEmail({
   name, email, storeName, inviterName, tempPassword,
 }: { name: string; email: string; storeName: string; inviterName: string; tempPassword: string }) {

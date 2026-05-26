@@ -110,7 +110,7 @@ export default function SupermarketDashboard() {
             { label: "Add Product", href: "/inventory?add=1", icon: Package, color: "bg-blue-50 border-blue-200 hover:bg-blue-100" },
             { label: "Purchase Order", href: "/purchases?add=1", icon: Truck, color: "bg-amber-50 border-amber-200 hover:bg-amber-100" },
             { label: "Expenses", href: "/expenses", icon: Receipt, color: "bg-purple-50 border-purple-200 hover:bg-purple-100" },
-          ].filter(a => !a.mgr || isManager).map(a => (
+          ].filter((a: any) => !a.mgr || isManager).map(a => (
             <Link key={a.label} href={a.href}>
               <div className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${a.color}`}>
                 <a.icon className="w-5 h-5 text-foreground/70" />

@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Store, Package, ShoppingBag, Globe, Eye, EyeOff, Plus, Pencil, Trash2,
   Loader2, Check, ExternalLink, Copy, TrendingUp, Clock, CheckCircle2, Truck,
-  XCircle, AlertCircle, ChevronRight,
+  XCircle, AlertCircle, ChevronRight, BarChart3, DollarSign, ShoppingCart,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
@@ -581,13 +581,17 @@ export default function EcommercePage() {
         </div>
       )}
 
-      <Tabs defaultValue={hasStore === false ? "setup" : "products"} className="space-y-4">
+      <Tabs defaultValue={hasStore === false ? "setup" : "analytics"} className="space-y-4">
         <TabsList>
+          <TabsTrigger value="analytics" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Analytics</TabsTrigger>
           <TabsTrigger value="setup" className="gap-1.5"><Globe className="w-3.5 h-3.5" />Store Setup</TabsTrigger>
           <TabsTrigger value="products" className="gap-1.5"><Package className="w-3.5 h-3.5" />Products</TabsTrigger>
           <TabsTrigger value="orders" className="gap-1.5"><ShoppingBag className="w-3.5 h-3.5" />Orders</TabsTrigger>
         </TabsList>
 
+        <TabsContent value="analytics">
+          <AnalyticsTab />
+        </TabsContent>
         <TabsContent value="setup">
           <StoreSetupTab onSaved={() => setHasStore(true)} />
         </TabsContent>
@@ -598,6 +602,122 @@ export default function EcommercePage() {
           <OrdersTab />
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function AnalyticsTab() {
+  const [stats, setStats] = useState<{
+    totalOrders: number; totalRevenue: number; pendingOrders: number;
+    deliveredOrders: number; paidOrders: number; productCount: number;
+    recentOrders: { id: number; customer_name: string; total: string; status: string; payment_status: string; created_at: string }[];
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${BASE}/api/ecommerce/my-stats`, { credentials: "include" })
+      .then(r => r.json()).then(setStats).finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
+
+  const noStore = !stats || (stats.productCount === 0 && stats.totalOrders === 0);
+
+  if (noStore) return (
+    <Card>
+      <CardContent className="flex flex-col items-center justify-center py-16 text-center gap-4">
+        <BarChart3 className="w-12 h-12 text-slate-300" />
+        <div>
+          <p className="font-semibold text-slate-700">No data yet</p>
+          <p className="text-sm text-muted-foreground mt-1">Set up your online store and add products to start seeing analytics here.</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <DollarSign className="w-4 h-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent><div className="text-2xl font-bold text-emerald-600">{formatCurrency(stats.totalRevenue)}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+            <ShoppingCart className="w-4 h-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.totalOrders}</div>
+            <p className="text-xs text-muted-foreground">{stats.paidOrders} paid</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
+            <Clock className="w-4 h-4 text-yellow-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-yellow-600">{stats.pendingOrders}</div>
+            <p className="text-xs text-muted-foreground">need attention</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-medium">Products Listed</CardTitle>
+            <Package className="w-4 h-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.productCount}</div>
+            <p className="text-xs text-muted-foreground">{stats.deliveredOrders} delivered</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {stats.recentOrders.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Recent Orders</CardTitle></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order #</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Payment</TableHead>
+                  <TableHead>Date</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stats.recentOrders.map(o => (
+                  <TableRow key={o.id}>
+                    <TableCell className="font-mono text-sm">#{o.id}</TableCell>
+                    <TableCell className="font-medium">{o.customer_name}</TableCell>
+                    <TableCell>{formatCurrency(Number(o.total))}</TableCell>
+                    <TableCell>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${
+                        o.status === "delivered" ? "bg-emerald-100 text-emerald-700" :
+                        o.status === "pending" ? "bg-yellow-100 text-yellow-700" :
+                        "bg-blue-100 text-blue-700"
+                      }`}>{o.status}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${
+                        o.payment_status === "paid" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                      }`}>{o.payment_status}</span>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{format(new Date(o.created_at), "MMM d, h:mm a")}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

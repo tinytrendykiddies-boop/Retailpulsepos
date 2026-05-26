@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Scissors, TrendingUp, Users, Clock, BarChart3,
-  ArrowRight, Star, CalendarDays, UserCheck, Receipt,
+  ArrowRight, Star, CalendarDays, UserCheck, Receipt, ShoppingCart,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");

@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db, productsTable, categoriesTable } from "@workspace/db";
 import { eq, and, ilike, lte, sql, SQL, inArray } from "drizzle-orm";
 import { CreateProductBody, UpdateProductBody, UpdateProductParams, DeleteProductParams, GetProductParams, ListProductsQueryParams } from "@workspace/api-zod";
+import { sendLowStockAlert } from "../lib/email";
+import { usersTable, storesTable } from "@workspace/db/schema";
 
 const router = Router();
 
@@ -84,6 +86,31 @@ router.get("/count", async (req, res) => {
   return res.json({ count, limit: isFinite(limit) ? limit : null, plan });
 });
 
+async function checkAndSendLowStockAlert(req: any, storeId: number, updatedProductIds: number[]) {
+  try {
+    if (!updatedProductIds.length) return;
+    const lowItems = await db.select().from(productsTable)
+      .where(and(
+        eq(productsTable.storeId, storeId),
+        inArray(productsTable.id, updatedProductIds),
+        lte(productsTable.stock, productsTable.reorderLevel)
+      ));
+    if (!lowItems.length) return;
+
+    const [adminUser] = await db.select().from(usersTable)
+      .where(and(eq(usersTable.storeId, storeId), eq(usersTable.role, "admin")))
+      .limit(1);
+    const [storeRow] = await db.select().from(storesTable).where(eq(storesTable.id, storeId)).limit(1);
+    if (!adminUser || !storeRow) return;
+
+    sendLowStockAlert({
+      merchantEmail: adminUser.email,
+      storeName: storeRow.name,
+      products: lowItems.map(p => ({ name: p.name, stock: p.stock, reorderLevel: p.reorderLevel })),
+    }).catch(() => {});
+  } catch { /* non-critical */ }
+}
+
 router.post("/", async (req, res) => {
   const storeId = req.user!.storeId;
   const parsed = CreateProductBody.safeParse(req.body);
@@ -95,6 +122,7 @@ router.post("/", async (req, res) => {
     price: String(parsed.data.price),
     costPrice: String(parsed.data.costPrice),
   }).returning();
+  checkAndSendLowStockAlert(req, storeId, [row.id]);
   return res.status(201).json(formatProduct(row));
 });
 
@@ -257,6 +285,7 @@ router.patch("/:id", async (req, res) => {
     .where(and(eq(productsTable.id, p.data.id), eq(productsTable.storeId, storeId)))
     .returning();
   if (!row) return res.status(404).json({ error: "Not found" });
+  if (parsed.data.stock !== undefined) checkAndSendLowStockAlert(req, storeId, [row.id]);
   return res.json(formatProduct(row));
 });
 
