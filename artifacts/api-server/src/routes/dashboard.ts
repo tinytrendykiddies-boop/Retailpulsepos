@@ -192,4 +192,80 @@ router.get("/expense-breakdown", async (req, res) => {
   })));
 });
 
+// GET /api/dashboard/daily-close — today's shift close summary
+router.get("/daily-close", async (req, res) => {
+  const storeId = req.user!.storeId;
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
+
+  const filter = and(
+    eq(salesTable.storeId, storeId),
+    gte(salesTable.createdAt, todayStart),
+    lte(salesTable.createdAt, todayEnd),
+  );
+
+  const [totals] = await db
+    .select({
+      revenue: sql<number>`coalesce(sum(cast(total_amount as numeric)),0)`,
+      transactions: sql<number>`cast(count(*) as int)`,
+      discount: sql<number>`coalesce(sum(cast(discount as numeric)),0)`,
+      tax: sql<number>`coalesce(sum(cast(tax as numeric)),0)`,
+    })
+    .from(salesTable)
+    .where(filter);
+
+  const byPayment = await db
+    .select({
+      method: salesTable.paymentMethod,
+      total: sql<number>`coalesce(sum(cast(total_amount as numeric)),0)`,
+      count: sql<number>`cast(count(*) as int)`,
+    })
+    .from(salesTable)
+    .where(filter)
+    .groupBy(salesTable.paymentMethod);
+
+  const topItems = await db
+    .select({
+      productName: productsTable.name,
+      qty: sql<number>`cast(sum(${saleItemsTable.quantity}) as int)`,
+      revenue: sql<number>`sum(cast(${saleItemsTable.total} as numeric))`,
+    })
+    .from(saleItemsTable)
+    .leftJoin(salesTable, eq(saleItemsTable.saleId, salesTable.id))
+    .leftJoin(productsTable, eq(saleItemsTable.productId, productsTable.id))
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, todayStart), lte(salesTable.createdAt, todayEnd)))
+    .groupBy(productsTable.name)
+    .orderBy(sql`sum(cast(${saleItemsTable.total} as numeric)) desc`)
+    .limit(5);
+
+  const [expenses] = await db
+    .select({ total: sql<number>`coalesce(sum(cast(amount as numeric)),0)` })
+    .from(expensesTable)
+    .where(and(
+      eq(expensesTable.storeId, storeId),
+      gte(expensesTable.date, todayStart),
+      lte(expensesTable.date, todayEnd),
+    ));
+
+  return res.json({
+    date: todayStart.toISOString(),
+    revenue: Number(totals?.revenue ?? 0),
+    transactions: Number(totals?.transactions ?? 0),
+    totalDiscount: Number(totals?.discount ?? 0),
+    totalTax: Number(totals?.tax ?? 0),
+    totalExpenses: Number(expenses?.total ?? 0),
+    netProfit: Number(totals?.revenue ?? 0) - Number(expenses?.total ?? 0),
+    byPaymentMethod: byPayment.map(r => ({
+      method: r.method,
+      total: Number(r.total),
+      count: Number(r.count),
+    })),
+    topProducts: topItems.map(r => ({
+      productName: r.productName ?? "",
+      qty: Number(r.qty),
+      revenue: Number(r.revenue),
+    })),
+  });
+});
+
 export default router;

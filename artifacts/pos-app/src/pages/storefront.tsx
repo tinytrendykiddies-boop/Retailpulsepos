@@ -52,6 +52,10 @@ export default function Storefront() {
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState("");
   const [orderId, setOrderId] = useState<number | null>(null);
+  const [discountCode, setDiscountCode] = useState("");
+  const [discountResult, setDiscountResult] = useState<{ discountAmount: number; finalTotal: number; discountType: string; value: number } | null>(null);
+  const [discountError, setDiscountError] = useState("");
+  const [validatingCode, setValidatingCode] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -81,6 +85,24 @@ export default function Storefront() {
   const categories = store ? ["All", ...Array.from(new Set(store.products.filter(p => p.category).map(p => p.category!)))] : ["All"];
   const filteredProducts = store ? store.products.filter(p => p.isAvailable && (selectedCategory === "All" || p.category === selectedCategory)) : [];
 
+  const validateDiscountCode = async () => {
+    if (!discountCode.trim()) return;
+    setValidatingCode(true); setDiscountError(""); setDiscountResult(null);
+    try {
+      const res = await fetch(`${BASE}/api/ecommerce/store/${slug}/validate-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: discountCode.trim(), orderTotal: cartTotal }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setDiscountError(data.error || "Invalid code"); return; }
+      setDiscountResult(data);
+    } catch { setDiscountError("Could not validate code. Try again."); }
+    finally { setValidatingCode(false); }
+  };
+
+  const effectiveTotal = discountResult ? discountResult.finalTotal : cartTotal;
+
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setPlacing(true); setOrderError("");
@@ -92,6 +114,7 @@ export default function Storefront() {
         body: JSON.stringify({
           ...form,
           items: cart.map(i => ({ productId: i.product.id, quantity: i.qty })),
+          discountCode: discountResult ? discountCode.trim() : undefined,
         }),
       });
       const data = await res.json();
@@ -107,7 +130,7 @@ export default function Storefront() {
             const handler = (window as any).PaystackPop.setup({
               key: PAYSTACK_KEY,
               email: form.customerEmail,
-              amount: Math.round(cartTotal * 100), // kobo
+              amount: Math.round(effectiveTotal * 100), // kobo
               currency: "NGN",
               ref: `rp-order-${createdOrderId}-${Date.now()}`,
               metadata: { orderId: createdOrderId, storeName: store?.displayName, customerName: form.customerName },
@@ -330,9 +353,38 @@ export default function Storefront() {
                         <span className="font-medium">{formatCurrency(Number(i.product.price) * i.qty)}</span>
                       </div>
                     ))}
+                    {discountResult && (
+                      <div className="flex justify-between text-emerald-600 font-medium">
+                        <span>Discount ({discountResult.discountType === "percentage" ? `${discountResult.value}%` : "fixed"})</span>
+                        <span>-{formatCurrency(discountResult.discountAmount)}</span>
+                      </div>
+                    )}
                     <div className="border-t pt-1 flex justify-between font-bold mt-1">
-                      <span>Total</span><span>{formatCurrency(cartTotal)}</span>
+                      <span>Total</span><span>{formatCurrency(effectiveTotal)}</span>
                     </div>
+                  </div>
+
+                  {/* Discount Code */}
+                  <div>
+                    <label className="text-sm font-medium block mb-1.5">Discount Code</label>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Enter code (e.g. SAVE10)"
+                        value={discountCode}
+                        onChange={e => { setDiscountCode(e.target.value.toUpperCase()); setDiscountResult(null); setDiscountError(""); }}
+                        className="uppercase"
+                        disabled={!!discountResult}
+                      />
+                      {discountResult ? (
+                        <button type="button" onClick={() => { setDiscountResult(null); setDiscountCode(""); setDiscountError(""); }} className="text-xs px-3 py-2 border rounded-md text-slate-500 hover:bg-slate-50 shrink-0">Remove</button>
+                      ) : (
+                        <button type="button" onClick={validateDiscountCode} disabled={validatingCode || !discountCode.trim()} className="text-xs px-3 py-2 rounded-md text-white shrink-0 disabled:opacity-50" style={{ background: primaryColor }}>
+                          {validatingCode ? "..." : "Apply"}
+                        </button>
+                      )}
+                    </div>
+                    {discountError && <p className="text-xs text-destructive mt-1">{discountError}</p>}
+                    {discountResult && <p className="text-xs text-emerald-600 mt-1">✓ Code applied — {formatCurrency(discountResult.discountAmount)} saved!</p>}
                   </div>
 
                   <div>
@@ -360,7 +412,7 @@ export default function Storefront() {
 
                   <Button type="submit" className="w-full text-white gap-2" style={{ background: primaryColor }} disabled={placing}>
                     {placing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                    Place Order — {formatCurrency(cartTotal)}
+                    Place Order — {formatCurrency(effectiveTotal)}
                   </Button>
                   <p className="text-xs text-center text-slate-400">The seller will contact you to confirm payment and delivery.</p>
                 </form>
@@ -400,7 +452,7 @@ export default function Storefront() {
                     <div className="flex justify-between font-bold">
                       <span>Total</span><span>{formatCurrency(cartTotal)}</span>
                     </div>
-                    <Button onClick={() => setStep("details")} className="w-full text-white" style={{ background: primaryColor }}>
+                    <Button onClick={() => { setStep("details"); setDiscountResult(null); setDiscountCode(""); setDiscountError(""); }} className="w-full text-white" style={{ background: primaryColor }}>
                       Checkout — {formatCurrency(cartTotal)}
                     </Button>
                   </div>

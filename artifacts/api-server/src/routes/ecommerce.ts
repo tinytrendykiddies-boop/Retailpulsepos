@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { sql, eq, and, desc, sum, count } from "drizzle-orm";
-import { onlineStoresTable, onlineProductsTable, onlineOrdersTable, onlineOrderItemsTable, productsTable, storesTable, usersTable } from "@workspace/db/schema";
+import { onlineStoresTable, onlineProductsTable, onlineOrdersTable, onlineOrderItemsTable, productsTable, storesTable, usersTable, discountCodesTable } from "@workspace/db/schema";
 import { requireAuth, requireSubscription } from "../middleware/auth";
 import { sendWaitlistConfirmationEmail, sendNewOrderEmail } from "../lib/email";
 
@@ -403,6 +403,105 @@ router.patch("/my-orders/:id", requireAuth, requireSubscription, async (req, res
   } catch (err) {
     req.log.error({ err }, "order status update failed");
     return res.status(500).json({ error: "Failed to update order" });
+  }
+});
+
+// ─── DISCOUNT CODE ROUTES ─────────────────────────────────────────────────────
+
+// GET /api/ecommerce/discount-codes — list this store's discount codes
+router.get("/discount-codes", requireAuth, requireSubscription, async (req, res) => {
+  const storeId = req.user!.storeId;
+  const codes = await db.select().from(discountCodesTable)
+    .where(eq(discountCodesTable.storeId, storeId))
+    .orderBy(desc(discountCodesTable.createdAt));
+  return res.json(codes.map(c => ({
+    ...c, value: Number(c.value),
+    minOrderAmount: c.minOrderAmount !== null ? Number(c.minOrderAmount) : null,
+  })));
+});
+
+// POST /api/ecommerce/discount-codes — create a discount code
+router.post("/discount-codes", requireAuth, requireSubscription, async (req, res) => {
+  const storeId = req.user!.storeId;
+  const { code, discountType, value, minOrderAmount, maxUses, expiresAt } = req.body;
+  if (!code || !discountType || !value) return res.status(400).json({ error: "code, discountType and value are required" });
+  if (!["percentage", "fixed"].includes(discountType)) return res.status(400).json({ error: "discountType must be percentage or fixed" });
+  if (discountType === "percentage" && (Number(value) <= 0 || Number(value) > 100)) {
+    return res.status(400).json({ error: "Percentage discount must be between 1 and 100" });
+  }
+  try {
+    const [row] = await db.insert(discountCodesTable).values({
+      storeId,
+      code: String(code).toUpperCase().trim(),
+      discountType,
+      value: String(Number(value)),
+      minOrderAmount: minOrderAmount ? String(Number(minOrderAmount)) : null,
+      maxUses: maxUses ? Number(maxUses) : null,
+      expiresAt: expiresAt ? new Date(expiresAt) : null,
+    }).returning();
+    return res.status(201).json({ ...row, value: Number(row.value) });
+  } catch (err: any) {
+    if (err.code === "23505") return res.status(409).json({ error: "A discount code with that name already exists" });
+    return res.status(500).json({ error: "Failed to create discount code" });
+  }
+});
+
+// PATCH /api/ecommerce/discount-codes/:id — toggle active / update
+router.patch("/discount-codes/:id", requireAuth, requireSubscription, async (req, res) => {
+  const storeId = req.user!.storeId;
+  const { isActive } = req.body;
+  const [row] = await db.update(discountCodesTable)
+    .set({ isActive: Boolean(isActive) })
+    .where(and(eq(discountCodesTable.id, Number(req.params.id)), eq(discountCodesTable.storeId, storeId)))
+    .returning();
+  if (!row) return res.status(404).json({ error: "Not found" });
+  return res.json({ ...row, value: Number(row.value) });
+});
+
+// DELETE /api/ecommerce/discount-codes/:id
+router.delete("/discount-codes/:id", requireAuth, requireSubscription, async (req, res) => {
+  const storeId = req.user!.storeId;
+  await db.delete(discountCodesTable)
+    .where(and(eq(discountCodesTable.id, Number(req.params.id)), eq(discountCodesTable.storeId, storeId)));
+  return res.status(204).send();
+});
+
+// POST /api/ecommerce/store/:slug/validate-code — public: validate & apply discount code
+router.post("/store/:slug/validate-code", async (req, res) => {
+  const { code, orderTotal } = req.body;
+  if (!code) return res.status(400).json({ error: "Code is required" });
+  try {
+    const [store] = await db.select().from(onlineStoresTable)
+      .where(and(eq(onlineStoresTable.slug, req.params.slug), eq(onlineStoresTable.isPublished, true)));
+    if (!store) return res.status(404).json({ error: "Store not found" });
+
+    const [dc] = await db.select().from(discountCodesTable)
+      .where(and(
+        eq(discountCodesTable.storeId, store.storeId),
+        eq(discountCodesTable.code, String(code).toUpperCase().trim()),
+        eq(discountCodesTable.isActive, true),
+      ));
+    if (!dc) return res.status(404).json({ error: "Invalid or expired discount code" });
+    if (dc.expiresAt && dc.expiresAt < new Date()) return res.status(400).json({ error: "This discount code has expired" });
+    if (dc.maxUses !== null && dc.usedCount >= dc.maxUses) return res.status(400).json({ error: "This discount code has reached its usage limit" });
+    if (dc.minOrderAmount && Number(orderTotal) < Number(dc.minOrderAmount)) {
+      return res.status(400).json({ error: `Minimum order amount for this code is ₦${Number(dc.minOrderAmount).toLocaleString()}` });
+    }
+
+    const discountAmount = dc.discountType === "percentage"
+      ? (Number(orderTotal) * Number(dc.value)) / 100
+      : Math.min(Number(dc.value), Number(orderTotal));
+
+    return res.json({
+      valid: true,
+      discountType: dc.discountType,
+      value: Number(dc.value),
+      discountAmount: Math.round(discountAmount * 100) / 100,
+      finalTotal: Math.max(0, Number(orderTotal) - discountAmount),
+    });
+  } catch (err) {
+    req.log.error({ err }, "discount code validation failed");
+    return res.status(500).json({ error: "Failed to validate code" });
   }
 });
 

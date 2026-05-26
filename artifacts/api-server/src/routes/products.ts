@@ -22,6 +22,7 @@ function formatProduct(p: typeof productsTable.$inferSelect, categoryName?: stri
     reorderLevel: p.reorderLevel,
     unit: p.unit,
     brand: p.brand ?? null,
+    imageUrl: p.imageUrl ?? null,
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -281,6 +282,8 @@ router.patch("/:id", async (req, res) => {
   const updateData: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.price !== undefined) updateData.price = String(parsed.data.price);
   if (parsed.data.costPrice !== undefined) updateData.costPrice = String(parsed.data.costPrice);
+  // imageUrl comes directly from the request body (not in the generated Zod schema)
+  if (typeof req.body.imageUrl === "string") updateData.imageUrl = req.body.imageUrl || null;
   const [row] = await db.update(productsTable).set(updateData)
     .where(and(eq(productsTable.id, p.data.id), eq(productsTable.storeId, storeId)))
     .returning();

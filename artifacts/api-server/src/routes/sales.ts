@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { db, salesTable, saleItemsTable, staffTable, productsTable, customersTable } from "@workspace/db";
+import { db, salesTable, saleItemsTable, staffTable, productsTable, customersTable, storesTable } from "@workspace/db";
 import { eq, and, gte, lte, isNotNull, SQL, sql } from "drizzle-orm";
 import { CreateSaleBody, GetSaleParams, ListSalesQueryParams } from "@workspace/api-zod";
+import { sendSms, buildSaleReceiptSms } from "../lib/sms";
 
 const router = Router();
 
@@ -153,7 +154,31 @@ router.post("/", async (req, res) => {
     return newSale;
   });
 
-  return res.status(201).json(await formatSaleDetail(sale));
+  const detail = await formatSaleDetail(sale);
+
+  // Fire-and-forget SMS receipt to customer
+  if (customerId) {
+    (async () => {
+      try {
+        const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, customerId));
+        if (customer?.phone) {
+          const [store] = await db.select({ name: storesTable.name }).from(storesTable).where(eq(storesTable.id, storeId));
+          await sendSms({
+            to: customer.phone,
+            message: buildSaleReceiptSms({
+              storeName: store?.name ?? "RetailPulse",
+              receiptNumber: sale.receiptNumber,
+              total: Number(sale.totalAmount),
+              paymentMethod: sale.paymentMethod,
+              balance: detail.balance > 0 ? detail.balance : undefined,
+            }),
+          });
+        }
+      } catch { /* SMS errors must never block the sale response */ }
+    })();
+  }
+
+  return res.status(201).json(detail);
 });
 
 // PATCH /api/sales/:id/payment — record a payment against a credit sale

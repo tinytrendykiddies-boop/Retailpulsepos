@@ -10,8 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Store, Package, ShoppingBag, Globe, Eye, EyeOff, Plus, Pencil, Trash2,
   Loader2, Check, ExternalLink, Copy, TrendingUp, Clock, CheckCircle2, Truck,
-  XCircle, AlertCircle, ChevronRight, BarChart3, DollarSign, ShoppingCart,
+  XCircle, AlertCircle, ChevronRight, BarChart3, DollarSign, ShoppingCart, Tag, ToggleLeft, ToggleRight,
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
 
@@ -582,11 +583,12 @@ export default function EcommercePage() {
       )}
 
       <Tabs defaultValue={hasStore === false ? "setup" : "analytics"} className="space-y-4">
-        <TabsList>
+        <TabsList className="flex-wrap">
           <TabsTrigger value="analytics" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Analytics</TabsTrigger>
           <TabsTrigger value="setup" className="gap-1.5"><Globe className="w-3.5 h-3.5" />Store Setup</TabsTrigger>
           <TabsTrigger value="products" className="gap-1.5"><Package className="w-3.5 h-3.5" />Products</TabsTrigger>
           <TabsTrigger value="orders" className="gap-1.5"><ShoppingBag className="w-3.5 h-3.5" />Orders</TabsTrigger>
+          <TabsTrigger value="discounts" className="gap-1.5"><Tag className="w-3.5 h-3.5" />Discount Codes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="analytics">
@@ -601,7 +603,190 @@ export default function EcommercePage() {
         <TabsContent value="orders">
           <OrdersTab />
         </TabsContent>
+        <TabsContent value="discounts">
+          <DiscountCodesTab />
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+// ─── Discount Codes Tab ───────────────────────────────────────────────────────
+interface DiscountCode {
+  id: number; code: string; discountType: string; value: number;
+  minOrderAmount: number | null; maxUses: number | null; usedCount: number;
+  expiresAt: string | null; isActive: boolean; createdAt: string;
+}
+
+function DiscountCodesTab() {
+  const [codes, setCodes] = useState<DiscountCode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [form, setForm] = useState({ code: "", discountType: "percentage", value: "", minOrderAmount: "", maxUses: "", expiresAt: "" });
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/ecommerce/discount-codes`, { credentials: "include" });
+      setCodes(await res.json());
+    } finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault(); setCreateError(""); setSaving(true);
+    try {
+      const res = await fetch(`${BASE}/api/ecommerce/discount-codes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          code: form.code,
+          discountType: form.discountType,
+          value: Number(form.value),
+          minOrderAmount: form.minOrderAmount ? Number(form.minOrderAmount) : undefined,
+          maxUses: form.maxUses ? Number(form.maxUses) : undefined,
+          expiresAt: form.expiresAt || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setCreateError(data.error || "Failed to create"); return; }
+      setIsCreateOpen(false);
+      setForm({ code: "", discountType: "percentage", value: "", minOrderAmount: "", maxUses: "", expiresAt: "" });
+      load();
+    } finally { setSaving(false); }
+  };
+
+  const toggleActive = async (id: number, isActive: boolean) => {
+    await fetch(`${BASE}/api/ecommerce/discount-codes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ isActive: !isActive }),
+    });
+    load();
+  };
+
+  const deleteCode = async (id: number) => {
+    await fetch(`${BASE}/api/ecommerce/discount-codes/${id}`, { method: "DELETE", credentials: "include" });
+    load();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-bold">Discount Codes</h2>
+          <p className="text-sm text-muted-foreground">Create coupon codes customers can use at checkout in your online store.</p>
+        </div>
+        <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+          <Plus className="w-4 h-4" /> New Code
+        </Button>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+      ) : !codes.length ? (
+        <div className="flex flex-col items-center py-16 gap-3 text-center border rounded-xl bg-muted/30">
+          <Tag className="w-10 h-10 text-muted-foreground/40" />
+          <div>
+            <p className="font-semibold">No discount codes yet</p>
+            <p className="text-sm text-muted-foreground">Create codes to offer discounts in your storefront.</p>
+          </div>
+          <Button size="sm" onClick={() => setIsCreateOpen(true)} className="gap-2 mt-1"><Plus className="w-4 h-4" />Create First Code</Button>
+        </div>
+      ) : (
+        <div className="border rounded-md">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Code</TableHead>
+                <TableHead>Discount</TableHead>
+                <TableHead>Min Order</TableHead>
+                <TableHead>Uses</TableHead>
+                <TableHead>Expires</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="w-[80px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {codes.map(c => (
+                <TableRow key={c.id}>
+                  <TableCell className="font-mono font-bold">{c.code}</TableCell>
+                  <TableCell>
+                    <Badge variant={c.discountType === "percentage" ? "secondary" : "outline"}>
+                      {c.discountType === "percentage" ? `${c.value}% off` : `₦${c.value.toLocaleString()} off`}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">{c.minOrderAmount ? `₦${c.minOrderAmount.toLocaleString()}` : "—"}</TableCell>
+                  <TableCell className="text-sm">{c.usedCount}{c.maxUses ? ` / ${c.maxUses}` : ""}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{c.expiresAt ? format(new Date(c.expiresAt), "MMM d, yyyy") : "Never"}</TableCell>
+                  <TableCell>
+                    <button onClick={() => toggleActive(c.id, c.isActive)} className="flex items-center gap-1 text-xs">
+                      {c.isActive
+                        ? <><ToggleRight className="w-5 h-5 text-emerald-500" /><span className="text-emerald-600 font-medium">Active</span></>
+                        : <><ToggleLeft className="w-5 h-5 text-slate-400" /><span className="text-slate-500">Off</span></>}
+                    </button>
+                  </TableCell>
+                  <TableCell>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteCode(c.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <Dialog open={isCreateOpen} onOpenChange={o => { if (!o) setIsCreateOpen(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Create Discount Code</DialogTitle></DialogHeader>
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Code *</label>
+              <Input value={form.code} onChange={e => setForm(p => ({ ...p, code: e.target.value.toUpperCase() }))} placeholder="e.g. SAVE10" className="mt-1 uppercase" required />
+              <p className="text-xs text-muted-foreground mt-1">Customers will type this at checkout. Keep it short and memorable.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">Discount Type *</label>
+                <Select value={form.discountType} onValueChange={v => setForm(p => ({ ...p, discountType: v }))}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="percentage">Percentage (%)</SelectItem>
+                    <SelectItem value="fixed">Fixed Amount (₦)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Value *</label>
+                <Input type="number" min="0.01" step="0.01" value={form.value} onChange={e => setForm(p => ({ ...p, value: e.target.value }))} placeholder={form.discountType === "percentage" ? "10" : "500"} className="mt-1" required />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">Min Order (₦)</label>
+                <Input type="number" min="0" value={form.minOrderAmount} onChange={e => setForm(p => ({ ...p, minOrderAmount: e.target.value }))} placeholder="Optional" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Max Uses</label>
+                <Input type="number" min="1" step="1" value={form.maxUses} onChange={e => setForm(p => ({ ...p, maxUses: e.target.value }))} placeholder="Unlimited" className="mt-1" />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Expiry Date</label>
+              <Input type="date" value={form.expiresAt} onChange={e => setForm(p => ({ ...p, expiresAt: e.target.value }))} className="mt-1" />
+            </div>
+            {createError && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded">{createError}</p>}
+            <Button type="submit" className="w-full" disabled={saving}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Create Code
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

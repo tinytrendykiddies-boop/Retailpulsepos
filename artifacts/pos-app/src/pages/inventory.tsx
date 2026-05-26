@@ -463,6 +463,7 @@ export default function Inventory() {
   const [lowStock, setLowStock] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
+  const [uploadingImageFor, setUploadingImageFor] = useState<number | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<AdjustProduct | null>(null);
@@ -507,6 +508,53 @@ export default function Inventory() {
         setEditingProduct(null);
       }
     });
+  };
+
+  const handleImageUpload = async (productId: number, file: File) => {
+    setUploadingImageFor(productId);
+    try {
+      // 1. Request a presigned upload URL
+      const urlRes = await fetch(`${BASE}/api/storage/uploads/request-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!urlRes.ok) throw new Error("Could not get upload URL");
+      const { uploadURL, objectPath } = await urlRes.json();
+
+      // 2. Upload the file directly to GCS
+      await fetch(uploadURL, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+
+      // 3. The public URL for the uploaded file
+      const publicUrl = `${BASE}/api/storage/public-objects/${objectPath}`;
+
+      // 4. Save the imageUrl on the product
+      const patchRes = await fetch(`${BASE}/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ imageUrl: publicUrl }),
+      });
+      if (!patchRes.ok) throw new Error("Failed to save image");
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      setEditingProduct((prev: any) => prev ? { ...prev, imageUrl: publicUrl } : prev);
+    } catch (err) {
+      console.error("Image upload failed", err);
+    } finally {
+      setUploadingImageFor(null);
+    }
+  };
+
+  const handleImageRemove = async (productId: number) => {
+    await fetch(`${BASE}/api/products/${productId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ imageUrl: "" }),
+    });
+    queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+    setEditingProduct((prev: any) => prev ? { ...prev, imageUrl: null } : prev);
   };
 
   const handleEdit = (product: any) => {
@@ -671,6 +719,38 @@ export default function Inventory() {
           <SheetHeader className="px-6 pt-5 pb-0 flex-shrink-0">
             <SheetTitle className="text-xl">Edit Product</SheetTitle>
           </SheetHeader>
+          {/* Product Image Upload */}
+          {editingProduct && (
+            <div className="px-6 pt-4 pb-0 flex-shrink-0">
+              <div className="flex items-center gap-4 p-3 border rounded-xl bg-muted/30">
+                <div className="w-16 h-16 rounded-lg border bg-white flex items-center justify-center overflow-hidden shrink-0">
+                  {editingProduct.imageUrl
+                    ? <img src={editingProduct.imageUrl} alt="Product" className="w-full h-full object-cover" />
+                    : <Package className="w-7 h-7 text-muted-foreground/40" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium mb-1">Product Image</p>
+                  <p className="text-xs text-muted-foreground mb-2">PNG, JPG, or WebP. Shown in your online storefront.</p>
+                  <div className="flex gap-2">
+                    <label className="cursor-pointer">
+                      <input type="file" accept="image/*" className="sr-only" onChange={e => {
+                        const f = e.target.files?.[0];
+                        if (f) handleImageUpload(editingProduct.id, f);
+                        e.target.value = "";
+                      }} />
+                      <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 border rounded-md bg-white hover:bg-muted cursor-pointer">
+                        {uploadingImageFor === editingProduct.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+                        {uploadingImageFor === editingProduct.id ? "Uploading..." : "Upload Image"}
+                      </span>
+                    </label>
+                    {editingProduct.imageUrl && (
+                      <button type="button" onClick={() => handleImageRemove(editingProduct.id)} className="text-xs px-3 py-1.5 border rounded-md text-destructive hover:bg-destructive/5">Remove</button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="flex-1 flex flex-col min-h-0">
             <ProductForm
               key={editingProduct?.id}

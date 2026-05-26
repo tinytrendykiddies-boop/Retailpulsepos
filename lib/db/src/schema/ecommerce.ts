@@ -58,7 +58,22 @@ export const onlineOrderItemsTable = pgTable("online_order_items", {
   quantity: integer("quantity").notNull(),
 });
 
+export const discountCodesTable = pgTable("discount_codes", {
+  id: serial("id").primaryKey(),
+  storeId: integer("store_id").notNull().references(() => storesTable.id),
+  code: text("code").notNull(),
+  discountType: text("discount_type").notNull().default("percentage"), // percentage | fixed
+  value: numeric("value", { precision: 10, scale: 2 }).notNull(),
+  minOrderAmount: numeric("min_order_amount", { precision: 12, scale: 2 }),
+  maxUses: integer("max_uses"),
+  usedCount: integer("used_count").notNull().default(0),
+  expiresAt: timestamp("expires_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type OnlineStore = typeof onlineStoresTable.$inferSelect;
 export type OnlineProduct = typeof onlineProductsTable.$inferSelect;
 export type OnlineOrder = typeof onlineOrdersTable.$inferSelect;
 export type OnlineOrderItem = typeof onlineOrderItemsTable.$inferSelect;
+export type DiscountCode = typeof discountCodesTable.$inferSelect;
