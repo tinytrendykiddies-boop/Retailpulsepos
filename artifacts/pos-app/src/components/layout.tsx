@@ -46,6 +46,7 @@ import {
   Plus,
   Tag,
   MessageSquare,
+  Globe,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -252,6 +253,13 @@ const ALL_SECTIONS: NavSection[] = [
     label: "Reports",
     icon: BarChart3,
     href: "/reports",
+  },
+  {
+    kind: "flat",
+    id: "ecommerce",
+    label: "Online Store",
+    icon: Globe,
+    href: "/ecommerce",
   },
 ];
 

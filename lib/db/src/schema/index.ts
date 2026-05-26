@@ -15,3 +15,4 @@ export * from "./payments";
 export * from "./customers";
 export * from "./fund-transfers";
 export * from "./sms";
+export * from "./ecommerce";
