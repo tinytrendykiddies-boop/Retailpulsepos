@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, User, Lock, Building2, CheckCircle, Store, Upload, ImageIcon } from "lucide-react";
+import { Loader2, User, Lock, Building2, CheckCircle, Store, Upload, ImageIcon, Gift, Copy, Check } from "lucide-react";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LIST, type BusinessType } from "@/lib/business-types";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -19,6 +19,63 @@ const ROLE_LABELS: Record<string, string> = {
   manager: "Manager",
   staff: "Staff",
 };
+
+function ReferralCard({ referralCode, storeName }: { referralCode: string | null; storeName: string }) {
+  const [copied, setCopied] = useState(false);
+  const code = referralCode ?? "—";
+  const shareText = `Sign up for RetailPulse using my referral code ${code} and start your free trial: https://retailpulsepos.com/signup`;
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Gift className="w-4 h-4" /> Referral Programme
+        </CardTitle>
+        <CardDescription>
+          Share your code with other retailers. When they sign up using it, you get <strong>+10 days free</strong> added to your trial — automatically.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="bg-muted/50 rounded-xl border border-border p-4 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-xs text-muted-foreground mb-1">Your referral code</p>
+            <p className="text-2xl font-mono font-bold tracking-widest">{code}</p>
+          </div>
+          <button
+            onClick={() => handleCopy(code)}
+            className="flex items-center gap-1.5 text-sm text-primary hover:underline font-medium"
+          >
+            {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+            {copied ? "Copied!" : "Copy code"}
+          </button>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => handleCopy(shareText)}
+            className="flex-1 text-sm border border-border rounded-lg px-4 py-2.5 text-left text-muted-foreground hover:bg-muted/50 transition-colors truncate"
+          >
+            {shareText}
+          </button>
+          <button
+            onClick={() => handleCopy(shareText)}
+            className="flex-shrink-0 text-sm text-primary font-medium hover:underline"
+          >
+            Copy message
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Every time someone signs up with your code you earn +10 free days. There's no limit — refer as many stores as you like.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Settings() {
   const { user, store, refetch } = useAuth();
@@ -392,6 +449,11 @@ export default function Settings() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* Referral Programme */}
+      {(user?.role === "admin" || user?.role === "superadmin") && (
+        <ReferralCard referralCode={store?.referralCode ?? null} storeName={store?.name ?? ""} />
       )}
 
       {/* Store info */}

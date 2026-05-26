@@ -59,7 +59,7 @@ const PLANS = [
       "Staff management",
       "Basic expense tracking",
       "Sales history & receipts",
-      "7-day free trial",
+      "10-day free trial",
     ],
     cta: "Start Free Trial",
     highlight: false,
@@ -173,7 +173,7 @@ const TESTIMONIALS = [
 const FAQS = [
   {
     q: "Do I need a credit card to start the free trial?",
-    a: "No. Your 7-day free trial starts the moment you sign up — no card required. You'll only be asked for payment details when you choose a plan after the trial.",
+    a: "No. Your 10-day free trial starts the moment you sign up — no card required. You'll only be asked for payment details when you choose a plan after the trial.",
   },
   {
     q: "Can I use RetailPulse on my phone?",
@@ -529,7 +529,7 @@ export default function Landing() {
           <div className="text-center mb-16">
             <h2 className="text-4xl font-bold tracking-tight mb-4">Simple, transparent pricing</h2>
             <p className="text-muted-foreground text-lg">
-              All plans start with a 7-day free trial. No credit card required to begin.
+              All plans start with a 10-day free trial. No credit card required to begin.
             </p>
           </div>
 
@@ -780,7 +780,7 @@ export default function Landing() {
           <h2 className="text-4xl font-bold tracking-tight mb-4">Ready to grow your retail business?</h2>
           <p className="text-primary-foreground/80 text-lg mb-8">
             Join hundreds of Nigerian retailers using RetailPulse to run smarter stores.
-            Start your free 7-day trial today — no credit card needed.
+            Start your free 10-day trial today — no credit card needed.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href={`${BASE}/signup`}>

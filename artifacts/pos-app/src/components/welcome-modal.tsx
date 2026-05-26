@@ -56,7 +56,7 @@ export function WelcomeModal() {
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-3">
             <Zap className="w-5 h-5 text-amber-500 flex-shrink-0" />
             <div>
-              <p className="text-sm font-semibold text-amber-900">7-day free trial started</p>
+              <p className="text-sm font-semibold text-amber-900">10-day free trial started</p>
               <p className="text-xs text-amber-700">No credit card needed. Full access to everything.</p>
             </div>
           </div>

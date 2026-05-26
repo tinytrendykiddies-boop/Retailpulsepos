@@ -182,7 +182,7 @@ export default function Subscribe() {
             <>
               <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 px-4 py-2 rounded-full text-sm mb-4">
                 <AlertTriangle className="w-4 h-4" />
-                Your 7-day free trial has ended
+                Your 10-day free trial has ended
               </div>
               <h1 className="text-3xl font-bold text-white mb-2">Choose a plan to continue</h1>
               <p className="text-slate-400">Your data is safe — subscribe to regain full access.</p>
@@ -199,7 +199,7 @@ export default function Subscribe() {
           ) : (
             <>
               <h1 className="text-3xl font-bold text-white mb-2">Choose your plan</h1>
-              <p className="text-slate-400">All plans include a 7-day free trial.</p>
+              <p className="text-slate-400">All plans include a 10-day free trial.</p>
             </>
           )}
         </div>

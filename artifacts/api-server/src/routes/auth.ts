@@ -8,7 +8,12 @@ import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail } from "
 
 const router = Router();
 
-const VALID_BUSINESS_TYPES = ["supermarket", "fashion", "ready_to_wear", "food", "salon", "tailor"];
+const VALID_BUSINESS_TYPES = ["supermarket", "supermarket_wholesale", "fashion", "ready_to_wear", "food", "food_wholesale", "salon", "tailor"];
+
+function generateReferralCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+}
 
 export const ALL_PERMISSIONS = [
   "dashboard", "pos", "sales", "inventory", "purchases", "expenses",
@@ -51,7 +56,7 @@ function setTokenCookie(res: Response, token: string) {
 
 // POST /api/auth/signup
 router.post("/signup", async (req, res) => {
-  const { storeName, name, email, password, businessType } = req.body;
+  const { storeName, name, email, password, businessType, referralCode: usedReferralCode } = req.body;
   if (!storeName || !name || !email || !password) {
     return res.status(400).json({ error: "All fields are required" });
   }
@@ -67,8 +72,27 @@ router.post("/signup", async (req, res) => {
     return res.status(409).json({ error: "Email already registered" });
   }
 
-  const trialEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  // Validate referral code if provided
+  let referrerStore: typeof storesTable.$inferSelect | null = null;
+  if (usedReferralCode && typeof usedReferralCode === "string") {
+    const [found] = await db.select().from(storesTable).where(eq(storesTable.referralCode, usedReferralCode.toUpperCase().trim()));
+    if (!found) {
+      return res.status(400).json({ error: "Invalid referral code. Please check and try again." });
+    }
+    referrerStore = found;
+  }
+
+  const trialEndsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
   const passwordHash = await bcrypt.hash(password, 12);
+
+  // Generate a unique referral code for the new store
+  let newReferralCode = generateReferralCode();
+  // Retry until unique (extremely rare collision)
+  while (true) {
+    const [clash] = await db.select({ id: storesTable.id }).from(storesTable).where(eq(storesTable.referralCode, newReferralCode));
+    if (!clash) break;
+    newReferralCode = generateReferralCode();
+  }
 
   const [store] = await db.insert(storesTable).values({
     name: storeName,
@@ -76,6 +100,8 @@ router.post("/signup", async (req, res) => {
     plan: "trial",
     subscriptionStatus: "trial",
     trialEndsAt,
+    referralCode: newReferralCode,
+    referredBy: referrerStore ? usedReferralCode.toUpperCase().trim() : null,
   }).returning();
 
   const [user] = await db.insert(usersTable).values({
@@ -86,6 +112,14 @@ router.post("/signup", async (req, res) => {
     role: "admin",
     businessType: businessType || null,
   }).returning();
+
+  // Reward referrer: extend their trial by 10 days
+  if (referrerStore) {
+    const currentEnds = referrerStore.trialEndsAt > new Date() ? referrerStore.trialEndsAt : new Date();
+    const newEnds = new Date(currentEnds.getTime() + 10 * 24 * 60 * 60 * 1000);
+    await db.update(storesTable).set({ trialEndsAt: newEnds }).where(eq(storesTable.id, referrerStore.id));
+    req.log.info({ referrerId: referrerStore.id, newTrialEnd: newEnds }, "Referral bonus applied");
+  }
 
   sendWelcomeEmail({ name, email: email.toLowerCase(), storeName, password }).catch(() => {});
 
@@ -101,7 +135,7 @@ router.post("/signup", async (req, res) => {
 
   return res.status(201).json({
     user: { id: user.id, name: user.name, email: user.email, role: user.role, businessType: user.businessType },
-    store: { id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString() },
+    store: { id: store.id, name: store.name, plan: store.plan, subscriptionStatus: store.subscriptionStatus, trialEndsAt: store.trialEndsAt.toISOString(), referralCode: store.referralCode },
   });
 });
 
@@ -226,6 +260,7 @@ router.get("/me", requireAuth, async (req, res) => {
       phone: store.phone ?? null,
       logoUrl: store.logoUrl ?? null,
       receiptFooter: store.receiptFooter ?? null,
+      referralCode: store.referralCode ?? null,
     },
   });
 });

@@ -16,6 +16,9 @@ export const storesTable = pgTable("stores", {
   phone: text("phone"),
   logoUrl: text("logo_url"),
   receiptFooter: text("receipt_footer"),
+  // Referral programme
+  referralCode: text("referral_code").unique(),
+  referredBy: text("referred_by"),
 });
 
 export type Store = typeof storesTable.$inferSelect;

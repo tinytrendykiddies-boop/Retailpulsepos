@@ -59,7 +59,7 @@ export default function Signup() {
   const { refetch } = useAuth();
   const [step, setStep] = useState<1 | 2>(1);
   const [businessType, setBusinessType] = useState<BusinessType | "">("");
-  const [form, setForm] = useState({ storeName: "", name: "", email: "", password: "", confirmPassword: "" });
+  const [form, setForm] = useState({ storeName: "", name: "", email: "", password: "", confirmPassword: "", referralCode: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -94,6 +94,7 @@ export default function Signup() {
           email: form.email,
           password: form.password,
           businessType: businessType || undefined,
+          referralCode: form.referralCode.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -191,7 +192,7 @@ export default function Signup() {
                 </div>
               )}
               <div className="space-y-3">
-                {["7-day free trial", "No credit card required", "Full access to all features", "Cancel anytime"].map(f => (
+                {["10-day free trial", "No credit card required", "Full access to all features", "Cancel anytime"].map(f => (
                   <div key={f} className="flex items-center gap-3 text-slate-300">
                     <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
                     <span>{f}</span>
@@ -218,8 +219,8 @@ export default function Signup() {
                   </CardTitle>
                   <CardDescription>
                     {selectedConfig
-                      ? `Setting up your ${selectedConfig.label} store — 7-day free trial`
-                      : "Start your 7-day free trial — no credit card needed"}
+                      ? `Setting up your ${selectedConfig.label} store — 10-day free trial`
+                      : "Start your 10-day free trial — no credit card needed"}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -288,6 +289,18 @@ export default function Signup() {
                         onChange={e => setForm(p => ({ ...p, confirmPassword: e.target.value }))}
                         required autoComplete="new-password" className="mt-1"
                       />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium">Referral Code <span className="text-muted-foreground font-normal">(optional)</span></label>
+                      <Input
+                        placeholder="e.g. TINYT7K"
+                        value={form.referralCode}
+                        onChange={e => setForm(p => ({ ...p, referralCode: e.target.value.toUpperCase() }))}
+                        className="mt-1 font-mono tracking-widest uppercase"
+                        maxLength={8}
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">Have a code from a friend? Enter it to give them a bonus.</p>
                     </div>
 
                     {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>}
