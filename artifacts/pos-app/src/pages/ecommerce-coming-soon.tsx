@@ -226,10 +226,11 @@ export default function EcommerceComingSoon() {
               }}
             >
               <img src={LOGO} alt="RetailPulsePOS Logo" style={{ width: 120, marginBottom: 20, borderRadius: 16 }} />
-              <h1 style={{ fontSize: "2.2em", marginBottom: 15, color: "#f6b93b" }}>Thank You for Joining!</h1>
+              <h1 style={{ fontSize: "2.2em", marginBottom: 15, color: "#f6b93b" }}>
+                Hello {form.name}, thank you for joining!
+              </h1>
               <p style={{ fontSize: "1.2em", marginBottom: 20 }}>
-                Your details have been saved successfully.<br />
-                You're now on the <strong>RetailPulse E-Commerce Waitlist</strong>.
+                You're now on the <strong>RetailPulsePOS E‑Commerce Waitlist</strong>.
               </p>
               <p style={{ fontSize: "1em", marginBottom: 30, color: "#dff9fb" }}>
                 We'll notify you by email once the platform launches.<br />
