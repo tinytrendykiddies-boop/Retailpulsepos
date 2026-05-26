@@ -241,34 +241,45 @@ export async function sendLowStockAlert({
 }
 
 export async function sendStaffInviteEmail({
-  name, email, storeName, inviterName, tempPassword,
-}: { name: string; email: string; storeName: string; inviterName: string; tempPassword: string }) {
+  name, email, storeName, inviterName, role, tempPassword,
+}: { name: string; email: string; storeName: string; inviterName: string; role?: string; tempPassword?: string }) {
   const t = getTransporter();
   if (!t) return;
+  const credRows = tempPassword
+    ? `<div class="cred">
+        <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${email}</span></div>
+        <div class="cred-row"><span class="cred-label">Temporary Password</span><span class="cred-val">${tempPassword}</span></div>
+      </div>
+      <p style="margin-top:8px;font-size:13px;color:#6b7280">Please change your password after your first login for security.</p>
+      <a href="${APP_URL}/login" class="btn">Log In Now</a>`
+    : `<div class="cred">
+        <div class="cred-row"><span class="cred-label">Store</span><span class="cred-val">${storeName}</span></div>
+        <div class="cred-row"><span class="cred-label">Your Role</span><span class="cred-val" style="text-transform:capitalize">${role ?? "Staff"}</span></div>
+        <div class="cred-row"><span class="cred-label">Added by</span><span class="cred-val">${inviterName}</span></div>
+      </div>
+      <p style="margin-top:16px">Your manager will share login details with you directly.</p>
+      <a href="${APP_URL}" class="btn">Visit RetailPulse</a>`;
   try {
     await t.sendMail({
       from: FROM,
       to: email,
-      subject: `You've been invited to ${storeName} on RetailPulse`,
+      subject: tempPassword
+        ? `You've been invited to ${storeName} on RetailPulse`
+        : `You've been added to ${storeName} on RetailPulse`,
       html: baseTemplate(`
         <div class="header">
           <h1>🛒 RetailPulse</h1>
-          <p>You've been invited!</p>
+          <p>You've been ${tempPassword ? "invited" : "added"} as staff!</p>
         </div>
         <div class="body">
           <h2>Hi ${name}! 👋</h2>
-          <p><strong>${inviterName}</strong> has invited you to join <strong>${storeName}</strong> on RetailPulse as a staff member.</p>
-          <p>Use these credentials to log in. You can change your password after your first login:</p>
-          <div class="cred">
-            <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${email}</span></div>
-            <div class="cred-row"><span class="cred-label">Temporary Password</span><span class="cred-val">${tempPassword}</span></div>
-          </div>
-          <a href="${APP_URL}/login" class="btn">Log In Now</a>
-          <p style="margin-top:20px;font-size:13px;color:#6b7280">Please change your password after your first login for security.</p>
+          <p><strong>${inviterName}</strong> has added you as a <strong>${role ?? "staff"}</strong> member at <strong>${storeName}</strong> on RetailPulse.</p>
+          ${credRows}
+          <p style="margin-top:20px;font-size:13px;color:#6b7280">If you were not expecting this, please contact your store manager.</p>
         </div>
       `),
     });
   } catch (err) {
-    console.error("Failed to send invite email:", err);
+    console.error("Failed to send staff invite email:", err);
   }
 }

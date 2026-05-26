@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { db, staffTable, salesTable } from "@workspace/db";
+import { db, staffTable, salesTable, storesTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
 import { CreateStaffBody, UpdateStaffParams, UpdateStaffBody, DeleteStaffParams, GetStaffParams } from "@workspace/api-zod";
+import { sendStaffInviteEmail } from "../lib/email";
 
 const router = Router();
 
@@ -37,6 +38,19 @@ router.post("/", async (req, res) => {
   const parsed = CreateStaffBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
   const [row] = await db.insert(staffTable).values({ ...parsed.data, storeId }).returning();
+
+  // Send invite email if staff has an email address (fire-and-forget)
+  if (row.email) {
+    const [store] = await db.select({ name: storesTable.name }).from(storesTable).where(eq(storesTable.id, storeId));
+    sendStaffInviteEmail({
+      name: row.name,
+      email: row.email,
+      storeName: store?.name ?? "your store",
+      inviterName: req.user!.name,
+      role: row.role ?? "staff",
+    });
+  }
+
   return res.status(201).json(formatStaff(row, 0));
 });
 
