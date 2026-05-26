@@ -93,6 +93,36 @@ export async function sendPasswordResetEmail({
   }
 }
 
+export async function sendEmailVerificationCode({
+  name, email, code,
+}: { name: string; email: string; code: string }) {
+  const t = getTransporter();
+  if (!t) return;
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `${code} — Your RetailPulse verification code`,
+      html: baseTemplate(`
+        <div class="header">
+          <h1>🛒 RetailPulse</h1>
+          <p>Email Verification</p>
+        </div>
+        <div class="body">
+          <h2>Hi ${name},</h2>
+          <p>Enter this code to verify your email address and complete your RetailPulse signup:</p>
+          <div class="cred" style="text-align:center;padding:24px">
+            <span style="font-size:36px;font-weight:800;letter-spacing:8px;color:#312e81;font-family:monospace">${code}</span>
+          </div>
+          <p style="font-size:13px;color:#6b7280">This code expires in <strong>10 minutes</strong>. If you didn't request this, you can safely ignore this email.</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send verification email:", err);
+  }
+}
+
 export async function sendStaffInviteEmail({
   name, email, storeName, inviterName, tempPassword,
 }: { name: string; email: string; storeName: string; inviterName: string; tempPassword: string }) {

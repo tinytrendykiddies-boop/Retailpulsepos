@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, CheckCircle, RefreshCw, Eye, EyeOff, Copy, Check, ArrowLeft, ArrowRight } from "lucide-react";
+import { Loader2, CheckCircle, RefreshCw, Eye, EyeOff, Copy, Check, ArrowLeft, ArrowRight, Mail } from "lucide-react";
 import { Link } from "wouter";
 import { BUSINESS_TYPE_LIST, type BusinessType } from "@/lib/business-types";
 
@@ -57,13 +57,21 @@ function PasswordStrength({ password }: { password: string }) {
 export default function Signup() {
   const [, setLocation] = useLocation();
   const { refetch } = useAuth();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [businessType, setBusinessType] = useState<BusinessType | "">("");
   const [form, setForm] = useState({ storeName: "", name: "", email: "", password: "", confirmPassword: "", referralCode: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // OTP state
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpResendCount, setOtpResendCount] = useState(0);
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const handleGenerate = () => {
     const pwd = generatePassword(14);
@@ -77,13 +85,90 @@ export default function Signup() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Step 2 → Step 3: send OTP
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (form.password !== form.confirmPassword) { setError("Passwords do not match"); return; }
     if (form.password.length < 8) { setError("Password must be at least 8 characters"); return; }
-    setLoading(true);
+    setOtpSending(true);
     try {
+      const res = await fetch(`${BASE}/api/auth/send-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email, name: form.name }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Could not send code"); return; }
+      setOtpSent(true);
+      setOtp(["", "", "", "", "", ""]);
+      setStep(3);
+      setTimeout(() => otpRefs.current[0]?.focus(), 100);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleOtpInput = (index: number, value: string) => {
+    const digit = value.replace(/\D/g, "").slice(-1);
+    const next = [...otp];
+    next[index] = digit;
+    setOtp(next);
+    if (digit && index < 5) otpRefs.current[index + 1]?.focus();
+    if (!digit && index > 0) otpRefs.current[index - 1]?.focus();
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !otp[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent) => {
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (pasted.length === 6) {
+      setOtp(pasted.split(""));
+      otpRefs.current[5]?.focus();
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setError("");
+    setOtpResendCount(c => c + 1);
+    setOtpSending(true);
+    try {
+      await fetch(`${BASE}/api/auth/send-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email, name: form.name }),
+      });
+      setOtp(["", "", "", "", "", ""]);
+      setTimeout(() => otpRefs.current[0]?.focus(), 100);
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  // Step 3: verify OTP then create account
+  const handleVerifyAndSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = otp.join("");
+    if (code.length < 6) { setError("Please enter the 6-digit code sent to your email."); return; }
+    setOtpVerifying(true);
+    setError("");
+    try {
+      // Verify OTP first
+      const verifyRes = await fetch(`${BASE}/api/auth/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email, code }),
+      });
+      const verifyData = await verifyRes.json();
+      if (!verifyRes.ok) { setError(verifyData.error || "Verification failed"); return; }
+
+      // Create account
       const res = await fetch(`${BASE}/api/auth/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -104,9 +189,11 @@ export default function Signup() {
     } catch {
       setError("Network error. Please try again.");
     } finally {
-      setLoading(false);
+      setOtpVerifying(false);
     }
   };
+
+  const handleSubmit = handleSendOtp;
 
   const selectedConfig = businessType ? BUSINESS_TYPE_LIST.find(b => b.type === businessType) : null;
 
@@ -305,9 +392,9 @@ export default function Signup() {
 
                     {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>}
 
-                    <Button type="submit" className="w-full" disabled={loading}>
-                      {loading && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                      Start Free Trial
+                    <Button type="submit" className="w-full gap-2" disabled={otpSending}>
+                      {otpSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                      {otpSending ? "Sending verification code..." : "Continue — Verify Email"}
                     </Button>
                     <p className="text-center text-sm text-muted-foreground">
                       Already have an account?{" "}
@@ -317,6 +404,80 @@ export default function Signup() {
                 </CardContent>
               </Card>
             </div>
+          </div>
+        )}
+
+        {/* Step 3: Email verification */}
+        {step === 3 && (
+          <div className="max-w-md mx-auto">
+            <div className="text-center mb-8">
+              <div className="flex items-center justify-center gap-3 mb-6">
+                <img src={LOGO} alt="RetailPulse" className="w-10 h-10 rounded-xl object-cover" />
+                <span className="text-2xl font-bold text-white">RetailPulse</span>
+              </div>
+              <div className="w-16 h-16 rounded-full bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center mx-auto mb-4">
+                <Mail className="w-8 h-8 text-indigo-300" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Check your email</h2>
+              <p className="text-slate-400">
+                We sent a 6-digit code to <strong className="text-white">{form.email}</strong>.<br />
+                Enter it below to verify your address and finish creating your store.
+              </p>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Enter verification code</CardTitle>
+                <CardDescription>The code expires in 10 minutes</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleVerifyAndSignup} className="space-y-5">
+                  {/* 6-digit OTP boxes */}
+                  <div className="flex gap-3 justify-center" onPaste={handleOtpPaste}>
+                    {otp.map((digit, i) => (
+                      <input
+                        key={i}
+                        ref={el => { otpRefs.current[i] = el; }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={e => handleOtpInput(i, e.target.value)}
+                        onKeyDown={e => handleOtpKeyDown(i, e)}
+                        className="w-11 h-14 text-center text-2xl font-bold border border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary font-mono caret-transparent"
+                        autoComplete="one-time-code"
+                      />
+                    ))}
+                  </div>
+
+                  {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md text-center">{error}</p>}
+
+                  <Button type="submit" className="w-full" disabled={otpVerifying || otp.join("").length < 6}>
+                    {otpVerifying && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                    {otpVerifying ? "Verifying & creating store..." : "Verify & Start Free Trial"}
+                  </Button>
+
+                  <div className="text-center space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={otpSending}
+                      className="text-sm text-primary hover:underline disabled:opacity-50"
+                    >
+                      {otpSending ? "Sending..." : "Resend code"}
+                    </button>
+                    <br />
+                    <button
+                      type="button"
+                      onClick={() => { setStep(2); setError(""); setOtp(["", "", "", "", "", ""]); }}
+                      className="text-sm text-muted-foreground hover:text-foreground"
+                    >
+                      ← Change email or details
+                    </button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

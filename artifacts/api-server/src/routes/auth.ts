@@ -4,7 +4,8 @@ import crypto from "crypto";
 import { db, usersTable, storesTable } from "@workspace/db";
 import { eq, and, gt } from "drizzle-orm";
 import { signToken, requireAuth } from "../middleware/auth";
-import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail } from "../lib/email";
+import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail, sendEmailVerificationCode } from "../lib/email";
+import { sql, lt } from "drizzle-orm";
 
 const router = Router();
 
@@ -53,6 +54,55 @@ const COOKIE_OPTIONS = {
 function setTokenCookie(res: Response, token: string) {
   res.cookie("token", token, COOKIE_OPTIONS);
 }
+
+// POST /api/auth/send-otp — send email verification code before signup
+router.post("/send-otp", async (req, res) => {
+  const { email, name } = req.body;
+  if (!email || !name) return res.status(400).json({ error: "Email and name are required" });
+
+  const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email.toLowerCase()));
+  if (existing.length > 0) {
+    return res.status(409).json({ error: "Email already registered. Please log in instead." });
+  }
+
+  // Clean up old OTPs for this email
+  await db.execute(sql`DELETE FROM email_otps WHERE email = ${email.toLowerCase()} OR expires_at < NOW()`);
+
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  await db.execute(sql`
+    INSERT INTO email_otps (email, code, expires_at)
+    VALUES (${email.toLowerCase()}, ${code}, ${expiresAt})
+  `);
+
+  await sendEmailVerificationCode({ name: name.trim(), email: email.toLowerCase(), code });
+
+  req.log.info({ email }, "OTP sent");
+  return res.status(200).json({ ok: true });
+});
+
+// POST /api/auth/verify-otp — verify before completing signup
+router.post("/verify-otp", async (req, res) => {
+  const { email, code } = req.body;
+  if (!email || !code) return res.status(400).json({ error: "Email and code are required" });
+
+  const rows = await db.execute(sql`
+    SELECT id, used, expires_at FROM email_otps
+    WHERE email = ${email.toLowerCase()} AND code = ${code.trim()}
+    ORDER BY created_at DESC LIMIT 1
+  `);
+
+  const row = rows.rows?.[0] as { id: number; used: boolean; expires_at: Date } | undefined;
+
+  if (!row) return res.status(400).json({ error: "Incorrect code. Please check and try again." });
+  if (row.used) return res.status(400).json({ error: "This code has already been used. Request a new one." });
+  if (new Date(row.expires_at) < new Date()) return res.status(400).json({ error: "Code expired. Please request a new one." });
+
+  await db.execute(sql`UPDATE email_otps SET used = TRUE WHERE id = ${row.id}`);
+
+  return res.status(200).json({ ok: true, verified: true });
+});
 
 // POST /api/auth/signup
 router.post("/signup", async (req, res) => {

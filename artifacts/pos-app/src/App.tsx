@@ -48,6 +48,7 @@ import ForgotPassword from "@/pages/forgot-password";
 import ResetPassword from "@/pages/reset-password";
 import Subscribe from "@/pages/subscribe";
 import Landing from "@/pages/landing";
+import EcommerceComingSoon from "@/pages/ecommerce-coming-soon";
 import SupermarketDashboard from "@/pages/dashboards/supermarket";
 import FashionDashboard from "@/pages/dashboards/fashion";
 import FoodDashboard from "@/pages/dashboards/food";
@@ -103,6 +104,7 @@ function AppRoutes() {
         <Route path="/login" component={Login} />
         <Route path="/login/:type" component={BusinessLogin} />
         <Route path="/signup" component={Signup} />
+        <Route path="/shop" component={EcommerceComingSoon} />
         <Route path="/forgot-password" component={ForgotPassword} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route component={() => <Redirect to="/" />} />

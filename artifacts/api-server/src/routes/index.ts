@@ -20,6 +20,7 @@ import customersRouter from "./customers";
 import peopleRouter from "./people";
 import fundTransfersRouter from "./fund-transfers";
 import smsRouter from "./sms";
+import ecommerceRouter from "./ecommerce";
 import { requireAuth, requireSubscription } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -27,6 +28,7 @@ const router: IRouter = Router();
 // Public routes
 router.use(healthRouter);
 router.use("/auth", authRouter);
+router.use("/ecommerce", ecommerceRouter);
 router.use("/subscriptions", subscriptionsRouter);
 router.use(requireAuth, storageRouter);
 
