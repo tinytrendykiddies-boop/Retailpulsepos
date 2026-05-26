@@ -32,7 +32,7 @@ const BUSINESS_TYPES = [
 ];
 
 export default function EcommerceComingSoon() {
-  const [form, setForm] = useState({ name: "", email: "", businessType: "", message: "" });
+  const [form, setForm] = useState({ name: "", email: "", businessType: "", community: "", message: "" });
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -44,7 +44,7 @@ export default function EcommerceComingSoon() {
       const res = await fetch(`${BASE}/api/ecommerce/waitlist`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ name: form.name, email: form.email, businessType: form.businessType, community: form.community, message: form.message }),
       });
       const data = await res.json();
       if (!res.ok) { setErrorMsg(data.error || "Something went wrong"); setStatus("error"); return; }
@@ -284,6 +284,15 @@ export default function EcommerceComingSoon() {
                     <option key={bt.value} value={bt.value}>{bt.label}</option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 block mb-1.5">Community / Association <span className="text-slate-400 font-normal">(optional)</span></label>
+                <Input
+                  placeholder="e.g. Alaba Traders, Computer Village, Lagos Market..."
+                  value={form.community}
+                  onChange={e => setForm(p => ({ ...p, community: e.target.value }))}
+                />
+                <p className="text-xs text-slate-400 mt-1">Which trader community, market, or association do you belong to?</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-slate-700 block mb-1.5">Anything you'd like us to know? <span className="text-slate-400 font-normal">(optional)</span></label>

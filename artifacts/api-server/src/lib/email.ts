@@ -93,6 +93,41 @@ export async function sendPasswordResetEmail({
   }
 }
 
+export async function sendWaitlistConfirmationEmail({
+  name, email,
+}: { name: string; email: string }) {
+  const t = getTransporter();
+  if (!t) return;
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `You're on the RetailPulse E-Commerce Waitlist! 🎉`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(to bottom right,#0a3d62,#3c6382)">
+          <h1>🛒 RetailPulse E-Commerce</h1>
+          <p>Coming Soon — You're In!</p>
+        </div>
+        <div class="body">
+          <h2 style="color:#f6b93b">Thank You for Joining, ${name}!</h2>
+          <p>Your details have been saved successfully. You're now on the <strong>RetailPulse E-Commerce Waitlist</strong>.</p>
+          <p>We'll notify you by email once the platform launches. Early members get <strong>reduced platform fees for life</strong>.</p>
+          <div class="cred" style="background:#f0f7ff;border-color:#c7d2fe">
+            <div class="cred-row"><span class="cred-label">Your spot</span><span class="cred-val">Confirmed ✓</span></div>
+            <div class="cred-row"><span class="cred-label">Revenue share</span><span class="cred-val">70% to you, always</span></div>
+            <div class="cred-row"><span class="cred-label">Setup fee</span><span class="cred-val">₦0</span></div>
+          </div>
+          <p style="margin-top:16px">In the meantime, manage your in-store operations with RetailPulse POS — your inventory will sync automatically when E-Commerce launches.</p>
+          <a href="${APP_URL}/signup" class="btn" style="background:#f6b93b;color:#0a3d62">Start Your Free POS Trial →</a>
+          <p style="margin-top:20px;font-size:13px;color:#6b7280">Together, we're empowering retailers and communities online.</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send waitlist confirmation email:", err);
+  }
+}
+
 export async function sendEmailVerificationCode({
   name, email, code,
 }: { name: string; email: string; code: string }) {
