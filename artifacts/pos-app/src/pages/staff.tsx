@@ -227,8 +227,8 @@ function UserAccountsSection() {
 
 // ---- Invite Staff Modal ----
 function InviteModal({ onClose }: { onClose: () => void }) {
-  const { user } = useAuth();
-  const [inviteResult, setInviteResult] = useState<{ email: string; tempPassword: string } | null>(null);
+  const { user, store } = useAuth();
+  const [inviteResult, setInviteResult] = useState<{ name: string; email: string; tempPassword: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -255,30 +255,53 @@ function InviteModal({ onClose }: { onClose: () => void }) {
     finally { setLoading(false); }
   };
 
+  const loginUrl = window.location.origin + (import.meta.env.BASE_URL || "/");
+
+  const buildInstructions = (r: { name: string; email: string; tempPassword: string }) =>
+    `Hi ${r.name},\n\nYou've been added to *${store?.name || "our store"}* on RetailPulse.\n\nHere's how to sign in:\n\n1. Open this link: ${loginUrl}\n2. Enter your email: ${r.email}\n3. Enter your password: ${r.tempPassword}\n\nOnce you're in, you can change your password from your account settings.\n\nWelcome to the team! 🎉`;
+
   const copyCredentials = () => {
     if (!inviteResult) return;
-    const text = `You've been invited to RetailPulse!\n\nEmail: ${inviteResult.email}\nTemporary Password: ${inviteResult.tempPassword}\n\nPlease log in and change your password.`;
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(buildInstructions(inviteResult));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   if (inviteResult) {
     return (
-      <div className="space-y-5 text-center py-4">
-        <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
-          <Check className="w-8 h-8 text-emerald-600" />
+      <div className="space-y-4 py-2">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0">
+            <Check className="w-5 h-5 text-emerald-600" />
+          </div>
+          <div>
+            <h3 className="font-bold">Invitation Created!</h3>
+            <p className="text-sm text-muted-foreground">Send these sign-in details to <strong>{inviteResult.name}</strong></p>
+          </div>
         </div>
-        <div>
-          <h3 className="font-bold text-lg">Invitation Created!</h3>
-          <p className="text-sm text-muted-foreground mt-1">Share these credentials with <strong>{inviteResult.email}</strong></p>
+        <div className="bg-muted rounded-xl p-4 text-sm space-y-2">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-muted-foreground shrink-0">Store:</span>
+            <span className="font-medium text-right">{store?.name}</span>
+          </div>
+          <div className="border-t my-1" />
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-muted-foreground shrink-0">Email:</span>
+            <span className="font-medium text-right break-all">{inviteResult.email}</span>
+          </div>
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-muted-foreground shrink-0">Password:</span>
+            <span className="font-mono font-bold text-primary">{inviteResult.tempPassword}</span>
+          </div>
+          <div className="border-t my-1" />
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-muted-foreground shrink-0">Login link:</span>
+            <span className="text-xs text-right break-all text-muted-foreground">{loginUrl}</span>
+          </div>
         </div>
-        <div className="bg-muted rounded-xl p-4 text-left text-sm space-y-2">
-          <div className="flex justify-between"><span className="text-muted-foreground">Email:</span><span className="font-medium">{inviteResult.email}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Temp Password:</span><span className="font-mono font-bold text-primary">{inviteResult.tempPassword}</span></div>
-        </div>
+        <p className="text-xs text-muted-foreground">Tip: tap "Copy Instructions" and paste into WhatsApp or SMS to send to them.</p>
         <Button onClick={copyCredentials} variant="outline" className="w-full gap-2">
-          {copied ? <><Check className="w-4 h-4 text-emerald-500" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy Credentials</>}
+          {copied ? <><Check className="w-4 h-4 text-emerald-500" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy Sign-In Instructions</>}
         </Button>
         <Button onClick={onClose} className="w-full">Done</Button>
       </div>
@@ -321,6 +344,7 @@ function InviteModal({ onClose }: { onClose: () => void }) {
 // ---- Main Staff Page ----
 export default function Staff() {
   const queryClient = useQueryClient();
+  const { store } = useAuth();
   const { data: staffList, isLoading } = useListStaff();
   const createStaff = useCreateStaff();
   const updateStaff = useUpdateStaff();
@@ -481,30 +505,42 @@ export default function Staff() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><KeyRound className="w-5 h-5 text-amber-500" /> Password Reset</DialogTitle>
           </DialogHeader>
-          {resetResult && (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Share these new login credentials with <strong>{resetResult.name}</strong>. The old password no longer works.</p>
-              <div className="rounded-lg border bg-muted/40 p-4 space-y-2 text-sm">
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Email:</span>
-                  <span className="font-medium">{resetResult.email}</span>
+          {resetResult && (() => {
+            const loginUrl = window.location.origin + (import.meta.env.BASE_URL || "/");
+            const instructions = `Hi ${resetResult.name},\n\nYour password for *${store?.name || "our store"}* on RetailPulse has been reset.\n\nHere's how to sign in:\n\n1. Open this link: ${loginUrl}\n2. Enter your email: ${resetResult.email}\n3. Enter your new password: ${resetResult.tempPassword}\n\nPlease change your password after logging in.`;
+            return (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">Send these updated sign-in details to <strong>{resetResult.name}</strong>. Their old password no longer works.</p>
+                <div className="rounded-lg border bg-muted/40 p-4 space-y-2 text-sm">
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-muted-foreground shrink-0">Store:</span>
+                    <span className="font-medium text-right">{store?.name}</span>
+                  </div>
+                  <div className="border-t my-1" />
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-muted-foreground shrink-0">Email:</span>
+                    <span className="font-medium text-right break-all">{resetResult.email}</span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-muted-foreground shrink-0">New Password:</span>
+                    <span className="font-mono font-bold text-primary">{resetResult.tempPassword}</span>
+                  </div>
+                  <div className="border-t my-1" />
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-muted-foreground shrink-0">Login link:</span>
+                    <span className="text-xs text-right break-all text-muted-foreground">{loginUrl}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">New Password:</span>
-                  <span className="font-mono font-bold text-primary text-base">{resetResult.tempPassword}</span>
+                <p className="text-xs text-muted-foreground">Tap "Copy Instructions" and paste into WhatsApp or SMS.</p>
+                <div className="flex gap-2">
+                  <Button className="flex-1 gap-2" variant="outline" onClick={() => navigator.clipboard.writeText(instructions)}>
+                    <Copy className="w-4 h-4" /> Copy Instructions
+                  </Button>
+                  <Button className="flex-1" onClick={() => setResetResult(null)}>Done</Button>
                 </div>
               </div>
-              <div className="flex gap-2">
-                <Button className="flex-1 gap-2" variant="outline" onClick={() => {
-                  const text = `RetailPulse Login\nEmail: ${resetResult.email}\nPassword: ${resetResult.tempPassword}`;
-                  navigator.clipboard.writeText(text);
-                }}>
-                  <Copy className="w-4 h-4" /> Copy Credentials
-                </Button>
-                <Button className="flex-1" onClick={() => setResetResult(null)}>Done</Button>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
 
