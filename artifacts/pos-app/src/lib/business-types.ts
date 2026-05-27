@@ -1,4 +1,4 @@
-export type BusinessType = "supermarket" | "supermarket_wholesale" | "fashion" | "ready_to_wear" | "food" | "food_wholesale" | "salon" | "tailor";
+export type BusinessType = "supermarket" | "fashion" | "ready_to_wear" | "food" | "salon" | "tailor";
 
 export interface BusinessTypeConfig {
   label: string;
@@ -50,32 +50,6 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
       { label: "New Sale", href: "/sales/new" },
       { label: "Add Product", href: "/inventory?add=1" },
       { label: "Purchase Order", href: "/purchases?add=1" },
-      { label: "P&L Report", href: "/accounting/profit-loss" },
-    ],
-    demoEmail: "demo@supermarket.retailpulse.ng",
-    demoPassword: "Demo1234!",
-  },
-  supermarket_wholesale: {
-    label: "Supermart / Grocery (Wholesaler)",
-    shortLabel: "Wholesale Grocery",
-    emoji: "🏭",
-    tagline: "Bulk distribution, warehouse stock & trade customers",
-    description: "For wholesale grocery distributors and bulk food suppliers. Track large stock volumes, manage trade customers, bulk purchase orders, and wholesale pricing.",
-    accentClass: "teal",
-    bgClass: "bg-teal-600",
-    textClass: "text-teal-600",
-    borderClass: "border-teal-200",
-    lightBgClass: "bg-teal-50",
-    badgeClass: "bg-teal-100 text-teal-700 border-teal-200",
-    modules: {
-      inventory: true, purchases: true, suppliers: true,
-      customers: true, loyalty: false, accounting: true,
-      returns: true, attendance: true, checklists: true,
-    },
-    quickActions: [
-      { label: "New Sale", href: "/sales/new" },
-      { label: "Purchase Order", href: "/purchases?add=1" },
-      { label: "Inventory", href: "/inventory" },
       { label: "P&L Report", href: "/accounting/profit-loss" },
     ],
     demoEmail: "demo@supermarket.retailpulse.ng",
@@ -155,32 +129,6 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
       { label: "Daily Sales", href: "/sales" },
       { label: "Expenses", href: "/expenses" },
       { label: "Staff Rota", href: "/attendance" },
-    ],
-    demoEmail: "demo@food.retailpulse.ng",
-    demoPassword: "Demo1234!",
-  },
-  food_wholesale: {
-    label: "Food Business (Wholesaler / Distributor)",
-    shortLabel: "Food Wholesale",
-    emoji: "🧊",
-    tagline: "Frozen foods, food distribution & bulk food supply",
-    description: "For frozen food distributors, bulk food suppliers, and food wholesalers. Track bulk stock, manage trade buyers, purchase orders, and wholesale pricing.",
-    accentClass: "cyan",
-    bgClass: "bg-cyan-600",
-    textClass: "text-cyan-600",
-    borderClass: "border-cyan-200",
-    lightBgClass: "bg-cyan-50",
-    badgeClass: "bg-cyan-100 text-cyan-700 border-cyan-200",
-    modules: {
-      inventory: true, purchases: true, suppliers: true,
-      customers: true, loyalty: false, accounting: true,
-      returns: true, attendance: true, checklists: true,
-    },
-    quickActions: [
-      { label: "New Sale", href: "/sales/new" },
-      { label: "Purchase Order", href: "/purchases?add=1" },
-      { label: "Inventory", href: "/inventory" },
-      { label: "P&L Report", href: "/accounting/profit-loss" },
     ],
     demoEmail: "demo@food.retailpulse.ng",
     demoPassword: "Demo1234!",

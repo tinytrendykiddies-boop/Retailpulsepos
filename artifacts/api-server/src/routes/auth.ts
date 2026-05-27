@@ -9,7 +9,7 @@ import { sql, lt } from "drizzle-orm";
 
 const router = Router();
 
-const VALID_BUSINESS_TYPES = ["supermarket", "supermarket_wholesale", "fashion", "ready_to_wear", "food", "food_wholesale", "salon", "tailor"];
+const VALID_BUSINESS_TYPES = ["supermarket", "fashion", "ready_to_wear", "food", "salon", "tailor"];
 
 function generateReferralCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

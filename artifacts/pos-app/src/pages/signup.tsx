@@ -212,7 +212,7 @@ export default function Signup() {
             <p className="text-slate-400 mb-8">We'll personalise your dashboard and tools for your industry.</p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-              {BUSINESS_TYPE_LIST.filter(bt => bt.type !== "supermarket_wholesale" && bt.type !== "food_wholesale").map(bt => (
+              {BUSINESS_TYPE_LIST.map(bt => (
                 <button
                   key={bt.type}
                   onClick={() => setBusinessType(bt.type)}
