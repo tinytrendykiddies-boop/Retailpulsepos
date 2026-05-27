@@ -330,7 +330,7 @@ export default function Landing() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
             <Link href={`${BASE}/signup`}>
               <Button size="lg" className="h-12 px-8 text-base gap-2">
-                Start 7-Day Free Trial <ArrowRight className="w-4 h-4" />
+                Start 10-Day Free Trial <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
             <Button size="lg" variant="outline" className="h-12 px-8 text-base" onClick={() => scrollTo("demo")}>

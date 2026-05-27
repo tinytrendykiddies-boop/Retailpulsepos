@@ -44,7 +44,7 @@ export async function sendWelcomeEmail({
         </div>
         <div class="body">
           <h2>Welcome, ${name}! 🎉</h2>
-          <p>Your store <strong>${storeName}</strong> is ready on RetailPulse. Your 7-day free trial has started — no credit card needed.</p>
+          <p>Your store <strong>${storeName}</strong> is ready on RetailPulse. Your 10-day free trial has started — no credit card needed.</p>
           <p>Here are your login credentials. Keep them safe:</p>
           <div class="cred">
             <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${email}</span></div>
