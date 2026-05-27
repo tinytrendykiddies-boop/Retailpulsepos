@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
-  ShoppingCart, Plus, Minus, X, MapPin, Phone, Instagram, MessageCircle,
-  Package, ArrowLeft, CheckCircle2, Loader2, Store, Globe,
+  ShoppingCart, Plus, Minus, X, MapPin, Instagram, MessageCircle,
+  Package, ArrowLeft, CheckCircle2, Loader2, Store, Globe, Clock, Truck, Ban,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 
@@ -56,6 +56,7 @@ export default function Storefront() {
   const [discountResult, setDiscountResult] = useState<{ discountAmount: number; finalTotal: number; discountType: string; value: number } | null>(null);
   const [discountError, setDiscountError] = useState("");
   const [validatingCode, setValidatingCode] = useState(false);
+  const [orderTracking, setOrderTracking] = useState<{ status: string; paymentStatus: string; storeName: string; storeWhatsapp: string | null; items: { name: string; quantity: number; total: number }[] } | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -156,6 +157,12 @@ export default function Storefront() {
       setOrderId(createdOrderId);
       setCart([]);
       setStep("success");
+
+      // Fetch order tracking info to show on success screen
+      fetch(`${BASE}/api/ecommerce/order/${createdOrderId}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d) setOrderTracking(d); })
+        .catch(() => {});
     } catch { setOrderError("Network error. Please try again."); }
     finally { setPlacing(false); }
   };
@@ -327,17 +334,57 @@ export default function Storefront() {
             </div>
 
             {step === "success" ? (
-              <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
-                <CheckCircle2 className="w-16 h-16 text-emerald-500 mb-4" />
-                <h3 className="text-xl font-bold mb-2">Order Placed!</h3>
-                <p className="text-slate-500 mb-2">Your order <strong>#{orderId}</strong> has been received.</p>
-                <p className="text-slate-400 text-sm mb-6">The seller will contact you shortly to confirm delivery details.</p>
-                {store.whatsapp && (
-                  <a href={`https://wa.me/${store.whatsapp.replace(/\D/g, "")}?text=Hi, I just placed order %23${orderId} on your RetailPulse store!`} target="_blank" rel="noreferrer">
-                    <Button variant="outline" className="gap-2 mb-3"><MessageCircle className="w-4 h-4" /> Message Seller on WhatsApp</Button>
-                  </a>
+              <div className="flex-1 overflow-y-auto px-6 py-6">
+                <div className="flex flex-col items-center text-center mb-6">
+                  <CheckCircle2 className="w-14 h-14 text-emerald-500 mb-3" />
+                  <h3 className="text-xl font-bold mb-1">Order Placed!</h3>
+                  <p className="text-slate-500 text-sm">Order <strong>#{orderId}</strong> has been received.</p>
+                  <p className="text-slate-400 text-xs mt-1">A confirmation email has been sent to you.</p>
+                </div>
+
+                {orderTracking && (
+                  <div className="mb-5 rounded-xl border overflow-hidden">
+                    <div className="bg-slate-50 px-4 py-2.5 border-b flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Order Status</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                        orderTracking.status === "delivered" ? "bg-emerald-100 text-emerald-700" :
+                        orderTracking.status === "cancelled" ? "bg-red-100 text-red-700" :
+                        orderTracking.status === "shipped" ? "bg-purple-100 text-purple-700" :
+                        orderTracking.status === "confirmed" ? "bg-blue-100 text-blue-700" :
+                        "bg-yellow-100 text-yellow-700"
+                      }`}>
+                        {orderTracking.status === "pending" && <Clock className="w-3 h-3 inline mr-1" />}
+                        {orderTracking.status === "shipped" && <Truck className="w-3 h-3 inline mr-1" />}
+                        {orderTracking.status === "cancelled" && <Ban className="w-3 h-3 inline mr-1" />}
+                        {orderTracking.status.charAt(0).toUpperCase() + orderTracking.status.slice(1)}
+                      </span>
+                    </div>
+                    <div className="px-4 py-3 space-y-1.5 text-sm">
+                      {orderTracking.items.map((item, i) => (
+                        <div key={i} className="flex justify-between text-slate-600">
+                          <span>{item.name} × {item.quantity}</span>
+                          <span className="font-medium">{formatCurrency(item.total)}</span>
+                        </div>
+                      ))}
+                      <div className="border-t pt-1.5 flex justify-between font-bold">
+                        <span>Total</span>
+                        <span style={{ color: primaryColor }}>{formatCurrency(orderTracking.items.reduce((s, i) => s + i.total, 0))}</span>
+                      </div>
+                    </div>
+                    <div className={`px-4 py-2.5 text-xs border-t ${orderTracking.paymentStatus === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                      Payment: <strong className="capitalize">{orderTracking.paymentStatus}</strong>
+                    </div>
+                  </div>
                 )}
-                <Button onClick={() => { setCartOpen(false); setStep("cart"); }} className="text-white" style={{ background: primaryColor }}>Continue Shopping</Button>
+
+                <div className="space-y-2">
+                  {store.whatsapp && (
+                    <a href={`https://wa.me/${store.whatsapp.replace(/\D/g, "")}?text=Hi, I just placed order %23${orderId} on your store!`} target="_blank" rel="noreferrer" className="block">
+                      <Button variant="outline" className="w-full gap-2"><MessageCircle className="w-4 h-4" /> Message Seller on WhatsApp</Button>
+                    </a>
+                  )}
+                  <Button onClick={() => { setCartOpen(false); setStep("cart"); setOrderTracking(null); }} className="w-full text-white" style={{ background: primaryColor }}>Continue Shopping</Button>
+                </div>
               </div>
             ) : step === "details" ? (
               <div className="flex-1 overflow-y-auto">

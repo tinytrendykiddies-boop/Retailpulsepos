@@ -206,6 +206,52 @@ export async function sendNewOrderEmail({
   }
 }
 
+export async function sendOrderConfirmationEmail({
+  customerName, customerEmail, storeName, storeWhatsapp, orderId, items, total, deliveryAddress, notes,
+}: {
+  customerName: string; customerEmail: string; storeName: string; storeWhatsapp: string | null;
+  orderId: number; total: number; deliveryAddress: string | null; notes: string | null;
+  items: { name: string; quantity: number; price: number }[];
+}) {
+  const t = getTransporter();
+  if (!t) return;
+  const itemRows = items.map(i =>
+    `<div class="cred-row"><span class="cred-label">${i.name} × ${i.quantity}</span><span class="cred-val">₦${(i.price * i.quantity).toLocaleString("en-NG", { minimumFractionDigits: 2 })}</span></div>`
+  ).join("");
+  const waLink = storeWhatsapp
+    ? `<a href="https://wa.me/${storeWhatsapp.replace(/\D/g, "")}?text=Hi, I placed order %23${orderId}" style="color:#6b7280">Message seller on WhatsApp</a>`
+    : "";
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: customerEmail,
+      subject: `✅ Order #${orderId} Confirmed — ${storeName}`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(135deg,#065f46,#059669)">
+          <h1>✅ Order Confirmed!</h1>
+          <p>${storeName} — Order #${orderId}</p>
+        </div>
+        <div class="body">
+          <h2>Thanks, ${customerName}! 🎉</h2>
+          <p>Your order has been received by <strong>${storeName}</strong>. The seller will contact you shortly to confirm delivery details.</p>
+          <div class="cred">
+            <div class="cred-row"><span class="cred-label">Order #</span><span class="cred-val">${orderId}</span></div>
+            ${deliveryAddress ? `<div class="cred-row"><span class="cred-label">Delivery to</span><span class="cred-val">${deliveryAddress}</span></div>` : ""}
+          </div>
+          <p style="margin-top:16px;font-weight:600;color:#111827">Your Order:</p>
+          <div class="cred">${itemRows}
+            <div class="cred-row" style="border-top:2px solid #e5e7eb;margin-top:4px;padding-top:8px"><span class="cred-label" style="font-weight:700">Total</span><span class="cred-val" style="font-size:16px;color:#059669">₦${total.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</span></div>
+          </div>
+          ${notes ? `<p style="font-size:13px;color:#6b7280;margin-top:8px">Your note: <em>${notes}</em></p>` : ""}
+          <p style="margin-top:16px;font-size:13px;color:#6b7280">Keep this email for your records. ${waLink}</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send order confirmation email:", err);
+  }
+}
+
 export async function sendLowStockAlert({
   merchantEmail, storeName, products,
 }: {

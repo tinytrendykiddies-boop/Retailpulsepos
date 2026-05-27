@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { sql, eq, and, desc, sum, count } from "drizzle-orm";
 import { onlineStoresTable, onlineProductsTable, onlineOrdersTable, onlineOrderItemsTable, productsTable, storesTable, usersTable, discountCodesTable } from "@workspace/db/schema";
 import { requireAuth, requireSubscription } from "../middleware/auth";
-import { sendWaitlistConfirmationEmail, sendNewOrderEmail } from "../lib/email";
+import { sendWaitlistConfirmationEmail, sendNewOrderEmail, sendOrderConfirmationEmail } from "../lib/email";
 
 const router = Router();
 
@@ -132,13 +132,17 @@ router.post("/store/:slug/order", async (req, res) => {
       `);
     }
 
-    // Email notification to merchant (fire and forget)
+    // Email notifications (fire and forget)
     try {
+      const orderItems = resolvedItems.map(({ product, qty }) => ({
+        name: product.name, quantity: qty, price: Number(product.price),
+      }));
+
+      // Merchant notification
       const [merchantUser] = await db.select().from(usersTable)
         .where(and(eq(usersTable.storeId, store.storeId), eq(usersTable.role, "admin")))
         .limit(1);
-      const [storeRow] = await db.select().from(storesTable).where(eq(storesTable.id, store.storeId)).limit(1);
-      if (merchantUser && storeRow) {
+      if (merchantUser) {
         sendNewOrderEmail({
           merchantEmail: merchantUser.email,
           merchantName: merchantUser.name,
@@ -150,19 +154,65 @@ router.post("/store/:slug/order", async (req, res) => {
           deliveryAddress: deliveryAddress || null,
           total,
           notes: notes || null,
-          items: resolvedItems.map(({ product, qty }) => ({
-            name: product.name,
-            quantity: qty,
-            price: Number(product.price),
-          })),
+          items: orderItems,
         }).catch(() => {});
       }
+
+      // Customer confirmation
+      sendOrderConfirmationEmail({
+        customerName,
+        customerEmail,
+        storeName: store.displayName,
+        storeWhatsapp: store.whatsapp,
+        orderId: order.id,
+        total,
+        deliveryAddress: deliveryAddress || null,
+        notes: notes || null,
+        items: orderItems,
+      }).catch(() => {});
     } catch { /* non-critical */ }
 
     return res.status(201).json({ orderId: order.id, total, paystackRef: order.paystackRef });
   } catch (err) {
     req.log.error({ err }, "order create failed");
     return res.status(500).json({ error: "Could not place order. Please try again." });
+  }
+});
+
+// GET /api/ecommerce/order/:id — public order tracking (customer checks their own order)
+router.get("/order/:id", async (req, res) => {
+  try {
+    const orderId = Number(req.params.id);
+    if (!orderId) return res.status(400).json({ error: "Invalid order id" });
+
+    const [order] = await db.select().from(onlineOrdersTable).where(eq(onlineOrdersTable.id, orderId));
+    if (!order) return res.status(404).json({ error: "Order not found" });
+
+    const items = await db.select().from(onlineOrderItemsTable).where(eq(onlineOrderItemsTable.orderId, order.id));
+    const [onlineStore] = await db.select().from(onlineStoresTable).where(eq(onlineStoresTable.id, order.onlineStoreId));
+
+    return res.json({
+      id: order.id,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      total: Number(order.total),
+      customerName: order.customerName,
+      deliveryAddress: order.deliveryAddress ?? null,
+      notes: order.notes ?? null,
+      createdAt: order.createdAt.toISOString(),
+      updatedAt: order.updatedAt?.toISOString() ?? null,
+      storeName: onlineStore?.displayName ?? "",
+      storeWhatsapp: onlineStore?.whatsapp ?? null,
+      items: items.map(i => ({
+        name: i.name,
+        quantity: i.quantity,
+        price: Number(i.price),
+        total: Number(i.price) * i.quantity,
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err }, "order tracking fetch failed");
+    return res.status(500).json({ error: "Failed to load order" });
   }
 });
 

@@ -221,6 +221,8 @@ function ProductsTab() {
   const [form, setForm] = useState({ name: "", description: "", price: "", imageUrl: "", category: "", stock: "0" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -232,8 +234,27 @@ function ProductsTab() {
 
   useEffect(() => { fetchProducts(); }, []);
 
-  const openAdd = () => { setEditing(null); setForm({ name: "", description: "", price: "", imageUrl: "", category: "", stock: "0" }); setError(""); setShowModal(true); };
-  const openEdit = (p: OnlineProduct) => { setEditing(p); setForm({ name: p.name, description: p.description || "", price: p.price, imageUrl: p.imageUrl || "", category: p.category || "", stock: String(p.stock) }); setError(""); setShowModal(true); };
+  const openAdd = () => { setEditing(null); setForm({ name: "", description: "", price: "", imageUrl: "", category: "", stock: "0" }); setError(""); setImagePreview(null); setShowModal(true); };
+  const openEdit = (p: OnlineProduct) => { setEditing(p); setForm({ name: p.name, description: p.description || "", price: p.price, imageUrl: p.imageUrl || "", category: p.category || "", stock: String(p.stock) }); setError(""); setImagePreview(p.imageUrl || null); setShowModal(true); };
+
+  const handleImageUpload = async (file: File) => {
+    setUploadingImage(true);
+    try {
+      const urlRes = await fetch(`${BASE}/api/storage/uploads/request-url`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!urlRes.ok) { setError("Failed to get upload URL"); return; }
+      const { uploadURL, objectPath } = await urlRes.json();
+      const uploadRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      if (!uploadRes.ok) { setError("Failed to upload image"); return; }
+      const publicUrl = `${BASE}/api/storage/objects${objectPath}`;
+      setForm(p => ({ ...p, imageUrl: publicUrl }));
+      setImagePreview(URL.createObjectURL(file));
+    } catch { setError("Image upload failed. Try again."); }
+    finally { setUploadingImage(false); }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true); setError("");
@@ -364,8 +385,37 @@ function ProductsTab() {
               <Input placeholder="Dresses, Tops, Shoes..." value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} />
             </div>
             <div>
-              <label className="text-sm font-medium block mb-1.5">Image URL <span className="text-muted-foreground font-normal">(optional)</span></label>
-              <Input placeholder="https://..." value={form.imageUrl} onChange={e => setForm(p => ({ ...p, imageUrl: e.target.value }))} />
+              <label className="text-sm font-medium block mb-1.5">Product Image <span className="text-muted-foreground font-normal">(optional)</span></label>
+              <div className="flex items-center gap-3">
+                {imagePreview ? (
+                  <div className="relative shrink-0">
+                    <img src={imagePreview} alt="preview" className="w-16 h-16 rounded-lg object-cover border" />
+                    <button
+                      type="button"
+                      onClick={() => { setImagePreview(null); setForm(p => ({ ...p, imageUrl: "" })); }}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-destructive text-white rounded-full flex items-center justify-center text-xs"
+                    >×</button>
+                  </div>
+                ) : (
+                  <div className="w-16 h-16 rounded-lg bg-muted border-2 border-dashed flex items-center justify-center shrink-0">
+                    <Package className="w-6 h-6 text-muted-foreground" />
+                  </div>
+                )}
+                <div className="flex-1">
+                  <label className={`flex items-center justify-center gap-2 px-3 py-2 border rounded-md text-sm cursor-pointer transition-colors ${uploadingImage ? "opacity-50 pointer-events-none" : "hover:bg-muted"}`}>
+                    {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                    {uploadingImage ? "Uploading..." : imagePreview ? "Change Image" : "Upload Image"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={e => { const f = e.target.files?.[0]; if (f) handleImageUpload(f); e.target.value = ""; }}
+                      disabled={uploadingImage}
+                    />
+                  </label>
+                  <p className="text-xs text-muted-foreground mt-1">JPG, PNG or WebP, max 5MB</p>
+                </div>
+              </div>
             </div>
             {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>}
             <div className="flex gap-2 pt-1">
