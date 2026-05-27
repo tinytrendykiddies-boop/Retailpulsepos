@@ -1,12 +1,16 @@
 import { Router } from "express";
 import { db, staffTable, salesTable, saleItemsTable, suppliersTable, purchasesTable, purchaseItemsTable } from "@workspace/db";
-import { eq, sql, gte } from "drizzle-orm";
+import { and, eq, sql, gte } from "drizzle-orm";
 
 const router = Router();
 
 // GET /api/people/staff-performance
 router.get("/staff-performance", async (req, res) => {
-  const staff = await db.select().from(staffTable).orderBy(staffTable.name);
+  const storeId = req.user!.storeId;
+
+  const staff = await db.select().from(staffTable)
+    .where(eq(staffTable.storeId, storeId))
+    .orderBy(staffTable.name);
 
   const salesByStaff = await db
     .select({
@@ -15,6 +19,7 @@ router.get("/staff-performance", async (req, res) => {
       totalRevenue: sql<number>`cast(sum(${salesTable.totalAmount}) as float)`,
     })
     .from(salesTable)
+    .where(eq(salesTable.storeId, storeId))
     .groupBy(salesTable.staffId);
 
   const statsMap = new Map(salesByStaff.map(s => [s.staffId, s]));
@@ -28,7 +33,7 @@ router.get("/staff-performance", async (req, res) => {
       revenue: sql<number>`cast(sum(${salesTable.totalAmount}) as float)`,
     })
     .from(salesTable)
-    .where(gte(salesTable.createdAt, monthStart))
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, monthStart)))
     .groupBy(salesTable.staffId);
   const monthMap = new Map(salesThisMonth.map(s => [s.staffId, s]));
 
@@ -46,7 +51,11 @@ router.get("/staff-performance", async (req, res) => {
 
 // GET /api/people/supplier-reports
 router.get("/supplier-reports", async (req, res) => {
-  const suppliers = await db.select().from(suppliersTable).orderBy(suppliersTable.name);
+  const storeId = req.user!.storeId;
+
+  const suppliers = await db.select().from(suppliersTable)
+    .where(eq(suppliersTable.storeId, storeId))
+    .orderBy(suppliersTable.name);
 
   const purchaseStats = await db
     .select({
@@ -55,6 +64,7 @@ router.get("/supplier-reports", async (req, res) => {
       totalSpend: sql<number>`cast(sum(${purchasesTable.totalAmount}) as float)`,
     })
     .from(purchasesTable)
+    .where(eq(purchasesTable.storeId, storeId))
     .groupBy(purchasesTable.supplierId);
 
   const statsMap = new Map(purchaseStats.map(s => [s.supplierId, s]));
@@ -66,7 +76,7 @@ router.get("/supplier-reports", async (req, res) => {
       pendingValue: sql<number>`cast(sum(${purchasesTable.totalAmount}) as float)`,
     })
     .from(purchasesTable)
-    .where(eq(purchasesTable.status, "pending"))
+    .where(and(eq(purchasesTable.storeId, storeId), eq(purchasesTable.status, "pending")))
     .groupBy(purchasesTable.supplierId);
   const pendingMap = new Map(pendingStats.map(s => [s.supplierId, s]));
 
