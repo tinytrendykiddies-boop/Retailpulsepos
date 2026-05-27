@@ -244,11 +244,12 @@ router.get("/supplier-ledger", async (req, res) => {
 
 // POST /api/purchases/:id/pay — record a payment toward a purchase
 router.post("/:id/pay", async (req, res) => {
+  const storeId = req.user!.storeId;
   const id = Number(req.params.id);
   const { amount } = req.body;
   if (!amount || Number(amount) <= 0) return res.status(400).json({ error: "Amount must be greater than 0" });
 
-  const [purchase] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, id));
+  const [purchase] = await db.select().from(purchasesTable).where(and(eq(purchasesTable.id, id), eq(purchasesTable.storeId, storeId)));
   if (!purchase) return res.status(404).json({ error: "Purchase not found" });
 
   const currentPaid = Number(purchase.amountPaid);
@@ -257,7 +258,7 @@ router.post("/:id/pay", async (req, res) => {
 
   const [updated] = await db.update(purchasesTable)
     .set({ amountPaid: String(newPaid) })
-    .where(eq(purchasesTable.id, id))
+    .where(and(eq(purchasesTable.id, id), eq(purchasesTable.storeId, storeId)))
     .returning();
 
   return res.json({

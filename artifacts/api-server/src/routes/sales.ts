@@ -183,11 +183,12 @@ router.post("/", async (req, res) => {
 
 // PATCH /api/sales/:id/payment — record a payment against a credit sale
 router.patch("/:id/payment", async (req, res) => {
+  const storeId = req.user!.storeId;
   const id = Number(req.params.id);
   const { amount } = req.body;
   if (!amount || Number(amount) <= 0) return res.status(400).json({ error: "Invalid amount" });
 
-  const [sale] = await db.select().from(salesTable).where(eq(salesTable.id, id));
+  const [sale] = await db.select().from(salesTable).where(and(eq(salesTable.id, id), eq(salesTable.storeId, storeId)));
   if (!sale) return res.status(404).json({ error: "Sale not found" });
   if (!sale.customerId) return res.status(400).json({ error: "Sale is not linked to a customer" });
 
@@ -196,7 +197,7 @@ router.patch("/:id/payment", async (req, res) => {
 
   const [updated] = await db.update(salesTable)
     .set({ amountPaid: String(newPaid) })
-    .where(eq(salesTable.id, id))
+    .where(and(eq(salesTable.id, id), eq(salesTable.storeId, storeId)))
     .returning();
 
   return res.json({

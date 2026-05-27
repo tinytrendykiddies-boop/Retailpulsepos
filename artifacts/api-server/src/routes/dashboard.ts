@@ -6,6 +6,7 @@ import { GetProfitLossQueryParams } from "@workspace/api-zod";
 const router = Router();
 
 router.get("/summary", async (req, res) => {
+  const storeId = req.user!.storeId;
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const todayEnd = new Date();
@@ -21,34 +22,35 @@ router.get("/summary", async (req, res) => {
       count: sql<number>`cast(count(*) as int)`,
     })
     .from(salesTable)
-    .where(and(gte(salesTable.createdAt, todayStart), lte(salesTable.createdAt, todayEnd)));
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, todayStart), lte(salesTable.createdAt, todayEnd)));
 
   const [monthSales] = await db
     .select({ revenue: sql<number>`coalesce(sum(cast(total_amount as numeric)), 0)` })
     .from(salesTable)
-    .where(gte(salesTable.createdAt, monthStart));
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, monthStart)));
 
   const [productCounts] = await db
     .select({
       total: sql<number>`cast(count(*) as int)`,
       lowStock: sql<number>`cast(sum(case when stock <= reorder_level then 1 else 0 end) as int)`,
     })
-    .from(productsTable);
+    .from(productsTable)
+    .where(eq(productsTable.storeId, storeId));
 
   const [staffCount] = await db
     .select({ count: sql<number>`cast(count(*) as int)` })
     .from(staffTable)
-    .where(eq(staffTable.isActive, true));
+    .where(and(eq(staffTable.storeId, storeId), eq(staffTable.isActive, true)));
 
   const [pendingPurchases] = await db
     .select({ count: sql<number>`cast(count(*) as int)` })
     .from(purchasesTable)
-    .where(eq(purchasesTable.status, "pending"));
+    .where(and(eq(purchasesTable.storeId, storeId), eq(purchasesTable.status, "pending")));
 
   const [totalExpenses] = await db
     .select({ total: sql<number>`coalesce(sum(cast(amount as numeric)), 0)` })
     .from(expensesTable)
-    .where(gte(expensesTable.date, monthStart));
+    .where(and(eq(expensesTable.storeId, storeId), gte(expensesTable.date, monthStart)));
 
   return res.json({
     todayRevenue: Number(todaySales?.revenue ?? 0),
@@ -63,6 +65,7 @@ router.get("/summary", async (req, res) => {
 });
 
 router.get("/sales-chart", async (req, res) => {
+  const storeId = req.user!.storeId;
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
   thirtyDaysAgo.setHours(0, 0, 0, 0);
@@ -74,7 +77,7 @@ router.get("/sales-chart", async (req, res) => {
       transactions: sql<number>`cast(count(*) as int)`,
     })
     .from(salesTable)
-    .where(gte(salesTable.createdAt, thirtyDaysAgo))
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, thirtyDaysAgo)))
     .groupBy(sql`date_trunc('day', created_at)`)
     .orderBy(sql`date_trunc('day', created_at)`);
 
@@ -86,6 +89,7 @@ router.get("/sales-chart", async (req, res) => {
 });
 
 router.get("/top-products", async (req, res) => {
+  const storeId = req.user!.storeId;
   const rows = await db
     .select({
       productId: saleItemsTable.productId,
@@ -94,7 +98,9 @@ router.get("/top-products", async (req, res) => {
       totalRevenue: sql<number>`sum(cast(${saleItemsTable.total} as numeric))`,
     })
     .from(saleItemsTable)
+    .leftJoin(salesTable, eq(saleItemsTable.saleId, salesTable.id))
     .leftJoin(productsTable, eq(saleItemsTable.productId, productsTable.id))
+    .where(eq(salesTable.storeId, storeId))
     .groupBy(saleItemsTable.productId, productsTable.name)
     .orderBy(sql`sum(cast(${saleItemsTable.total} as numeric)) desc`)
     .limit(10);
@@ -108,6 +114,7 @@ router.get("/top-products", async (req, res) => {
 });
 
 router.get("/profit-loss", async (req, res) => {
+  const storeId = req.user!.storeId;
   const q = GetProfitLossQueryParams.safeParse(req.query);
   const period = q.success ? (q.data.period ?? "month") : "month";
 
@@ -141,12 +148,12 @@ router.get("/profit-loss", async (req, res) => {
   const [salesData] = await db
     .select({ revenue: sql<number>`coalesce(sum(cast(total_amount as numeric)), 0)` })
     .from(salesTable)
-    .where(gte(salesTable.createdAt, startDate));
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, startDate)));
 
   const [expenseData] = await db
     .select({ total: sql<number>`coalesce(sum(cast(amount as numeric)), 0)` })
     .from(expensesTable)
-    .where(gte(expensesTable.date, startDate));
+    .where(and(eq(expensesTable.storeId, storeId), gte(expensesTable.date, startDate)));
 
   // Cost of goods = sum of (quantity * costPrice) for items sold in period
   const [cogData] = await db
@@ -154,7 +161,7 @@ router.get("/profit-loss", async (req, res) => {
     .from(saleItemsTable)
     .leftJoin(salesTable, eq(saleItemsTable.saleId, salesTable.id))
     .leftJoin(productsTable, eq(saleItemsTable.productId, productsTable.id))
-    .where(gte(salesTable.createdAt, startDate));
+    .where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, startDate)));
 
   const revenue = Number(salesData?.revenue ?? 0);
   const cog = Number(cogData?.cog ?? 0);
@@ -175,6 +182,7 @@ router.get("/profit-loss", async (req, res) => {
 });
 
 router.get("/expense-breakdown", async (req, res) => {
+  const storeId = req.user!.storeId;
   const rows = await db
     .select({
       category: expensesTable.category,
@@ -182,6 +190,7 @@ router.get("/expense-breakdown", async (req, res) => {
       count: sql<number>`cast(count(*) as int)`,
     })
     .from(expensesTable)
+    .where(eq(expensesTable.storeId, storeId))
     .groupBy(expensesTable.category)
     .orderBy(sql`sum(cast(amount as numeric)) desc`);
 

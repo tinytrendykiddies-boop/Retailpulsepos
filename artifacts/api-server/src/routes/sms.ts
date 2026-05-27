@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, smsLogsTable, smsCreditsTable, smsTopupsTable, customersTable } from "@workspace/db";
-import { eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -87,11 +87,12 @@ router.get("/logs", async (req, res) => {
 
 // GET /api/sms/customers — customers with phone numbers for SMS targeting
 router.get("/customers", async (req, res) => {
+  const storeId = req.user!.storeId;
   const customers = await db.select({
     id: customersTable.id,
     name: customersTable.name,
     phone: customersTable.phone,
-  }).from(customersTable).where(sql`${customersTable.phone} IS NOT NULL AND ${customersTable.phone} != ''`);
+  }).from(customersTable).where(and(eq(customersTable.storeId, storeId), sql`${customersTable.phone} IS NOT NULL AND ${customersTable.phone} != ''`));
   return res.json(customers);
 });
 

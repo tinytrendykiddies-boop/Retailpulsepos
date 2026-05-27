@@ -64,8 +64,8 @@ router.post("/clock-in", requireAuth, async (req, res) => {
   const { staffId, notes } = req.body;
   if (!staffId) return res.status(400).json({ error: "staffId required" });
 
-  // Get staff name
-  const [staff] = await db.select().from(staffTable).where(eq(staffTable.id, Number(staffId)));
+  // Get staff name — verify they belong to this store
+  const [staff] = await db.select().from(staffTable).where(and(eq(staffTable.id, Number(staffId)), eq(staffTable.storeId, storeId)));
   if (!staff) return res.status(404).json({ error: "Staff not found" });
 
   const today = new Date().toISOString().split("T")[0];

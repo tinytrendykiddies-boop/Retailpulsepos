@@ -11,17 +11,16 @@ function fmt(v: string | number | null) {
 // ── Payments CRUD ──────────────────────────────────────────────
 
 router.get("/payments", async (req, res) => {
+  const storeId = req.user!.storeId;
   const { type, startDate, endDate } = req.query;
-  const filters: SQL[] = [];
+  const filters: SQL[] = [eq(paymentsTable.storeId, storeId)];
   if (type && (type === "received" || type === "made")) {
     filters.push(eq(paymentsTable.type, type as string));
   }
   if (startDate) filters.push(gte(paymentsTable.date, new Date(startDate as string)));
   if (endDate) filters.push(lte(paymentsTable.date, new Date(endDate as string)));
 
-  const rows = filters.length
-    ? await db.select().from(paymentsTable).where(and(...filters)).orderBy(paymentsTable.date)
-    : await db.select().from(paymentsTable).orderBy(paymentsTable.date);
+  const rows = await db.select().from(paymentsTable).where(and(...filters)).orderBy(paymentsTable.date);
 
   return res.json(rows.map(r => ({
     id: r.id,
@@ -37,11 +36,13 @@ router.get("/payments", async (req, res) => {
 });
 
 router.post("/payments", async (req, res) => {
+  const storeId = req.user!.storeId;
   const { type, amount, method, reference, description, paidBy, date } = req.body;
   if (!description || !amount || !date) {
     return res.status(400).json({ error: "description, amount and date are required" });
   }
   const [row] = await db.insert(paymentsTable).values({
+    storeId,
     type: type || "received",
     amount: String(Number(amount)),
     method: method || "cash",
@@ -64,15 +65,19 @@ router.post("/payments", async (req, res) => {
 });
 
 router.delete("/payments/:id", async (req, res) => {
+  const storeId = req.user!.storeId;
   const id = Number(req.params.id);
-  await db.delete(paymentsTable).where(eq(paymentsTable.id, id));
+  await db.delete(paymentsTable).where(and(eq(paymentsTable.id, id), eq(paymentsTable.storeId, storeId)));
   return res.json({ success: true });
 });
 
 // ── Expense Reports (Pro+) ─────────────────────────────────────
 
 router.get("/expense-reports", async (req, res) => {
-  const expenses = await db.select().from(expensesTable).orderBy(expensesTable.date);
+  const storeId = req.user!.storeId;
+  const expenses = await db.select().from(expensesTable)
+    .where(eq(expensesTable.storeId, storeId))
+    .orderBy(expensesTable.date);
 
   // Category breakdown
   const byCategory: Record<string, number> = {};
@@ -111,7 +116,10 @@ router.get("/expense-reports", async (req, res) => {
 // ── Payment Reports (Pro+) ─────────────────────────────────────
 
 router.get("/payment-reports", async (req, res) => {
-  const payments = await db.select().from(paymentsTable).orderBy(paymentsTable.date);
+  const storeId = req.user!.storeId;
+  const payments = await db.select().from(paymentsTable)
+    .where(eq(paymentsTable.storeId, storeId))
+    .orderBy(paymentsTable.date);
 
   const totalReceived = payments.filter(p => p.type === "received").reduce((s, p) => s + fmt(p.amount), 0);
   const totalMade = payments.filter(p => p.type === "made").reduce((s, p) => s + fmt(p.amount), 0);
@@ -148,6 +156,7 @@ router.get("/payment-reports", async (req, res) => {
 // ── Cash Flow (Pro+) ───────────────────────────────────────────
 
 router.get("/cash-flow", async (req, res) => {
+  const storeId = req.user!.storeId;
   const { period = "month" } = req.query;
 
   const now = new Date();
@@ -163,10 +172,10 @@ router.get("/cash-flow", async (req, res) => {
   }
 
   const [sales, expenses, paymentsIn, purchasesReceived] = await Promise.all([
-    db.select().from(salesTable).where(gte(salesTable.createdAt, startDate)),
-    db.select().from(expensesTable).where(gte(expensesTable.date, startDate)),
-    db.select().from(paymentsTable).where(and(eq(paymentsTable.type, "received"), gte(paymentsTable.date, startDate))),
-    db.select().from(purchasesTable).where(and(eq(purchasesTable.status, "received"), gte(purchasesTable.createdAt, startDate))),
+    db.select().from(salesTable).where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, startDate))),
+    db.select().from(expensesTable).where(and(eq(expensesTable.storeId, storeId), gte(expensesTable.date, startDate))),
+    db.select().from(paymentsTable).where(and(eq(paymentsTable.storeId, storeId), eq(paymentsTable.type, "received"), gte(paymentsTable.date, startDate))),
+    db.select().from(purchasesTable).where(and(eq(purchasesTable.storeId, storeId), eq(purchasesTable.status, "received"), gte(purchasesTable.createdAt, startDate))),
   ]);
 
   const salesRevenue = sales.reduce((s, r) => s + fmt(r.totalAmount), 0);
@@ -226,12 +235,13 @@ router.get("/cash-flow", async (req, res) => {
 // ── Balance Sheet (Enterprise) ─────────────────────────────────
 
 router.get("/balance-sheet", async (req, res) => {
+  const storeId = req.user!.storeId;
   const [products, expenses, sales, pendingPurchases, paymentsData] = await Promise.all([
-    db.select().from(productsTable),
-    db.select().from(expensesTable),
-    db.select().from(salesTable),
-    db.select().from(purchasesTable).where(eq(purchasesTable.status, "pending")),
-    db.select().from(paymentsTable),
+    db.select().from(productsTable).where(eq(productsTable.storeId, storeId)),
+    db.select().from(expensesTable).where(eq(expensesTable.storeId, storeId)),
+    db.select().from(salesTable).where(eq(salesTable.storeId, storeId)),
+    db.select().from(purchasesTable).where(and(eq(purchasesTable.storeId, storeId), eq(purchasesTable.status, "pending"))),
+    db.select().from(paymentsTable).where(eq(paymentsTable.storeId, storeId)),
   ]);
 
   const inventoryValue = products.reduce((s, p) => s + (fmt(p.costPrice) * p.stock), 0);
@@ -273,8 +283,8 @@ router.get("/balance-sheet", async (req, res) => {
 // ── Profit & Loss (Pro+ — reuses dashboard data) ───────────────
 
 router.get("/profit-loss", async (req, res) => {
+  const storeId = req.user!.storeId;
   const { period = "month" } = req.query;
-  // Forward to the dashboard/reports P&L endpoint logic inline
   const now = new Date();
   let startDate: Date;
   if (period === "week") startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -283,8 +293,8 @@ router.get("/profit-loss", async (req, res) => {
   else startDate = new Date(now.getFullYear(), now.getMonth(), 1);
 
   const [salesRows, expenseRows] = await Promise.all([
-    db.select().from(salesTable).where(gte(salesTable.createdAt, startDate)),
-    db.select().from(expensesTable).where(gte(expensesTable.date, startDate)),
+    db.select().from(salesTable).where(and(eq(salesTable.storeId, storeId), gte(salesTable.createdAt, startDate))),
+    db.select().from(expensesTable).where(and(eq(expensesTable.storeId, storeId), gte(expensesTable.date, startDate))),
   ]);
 
   const revenue = salesRows.reduce((s, r) => s + fmt(r.totalAmount), 0);
@@ -292,7 +302,7 @@ router.get("/profit-loss", async (req, res) => {
   for (const sale of salesRows) {
     const items = await db.select().from(saleItemsTable).where(eq(saleItemsTable.saleId, sale.id));
     for (const item of items) {
-      const [prod] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
+      const [prod] = await db.select().from(productsTable).where(and(eq(productsTable.id, item.productId), eq(productsTable.storeId, storeId)));
       if (prod) cogs += fmt(prod.costPrice) * item.quantity;
     }
   }
