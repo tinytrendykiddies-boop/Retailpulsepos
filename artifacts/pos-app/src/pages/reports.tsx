@@ -430,30 +430,17 @@ function PLContent({ period, setPeriod, pl, loadingPl, expBreakdown, loadingExp,
             </CardContent>
           </Card>
 
-          {/* Enterprise: Advanced Analytics section */}
+          {/* Advanced Analytics — Coming Soon */}
           <div>
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               Advanced Analytics
-              {!isEnterprise && <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Crown className="w-3 h-3" /> Enterprise only</span>}
+              <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full flex items-center gap-1"><Crown className="w-3 h-3" /> Coming Soon</span>
             </h2>
-            <EnterpriseGate feature="Advanced Analytics" description="Deep-dive revenue forecasting, product performance trends, and customizable insights dashboards.">
-              <div className="grid md:grid-cols-2 gap-4">
-                <Card>
-                  <CardHeader><CardTitle className="text-sm">Revenue Forecast (Next 30 days)</CardTitle></CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold text-primary">{formatCurrency(pl.revenue * 1.05)}</div>
-                    <p className="text-xs text-muted-foreground mt-1">Based on 5% growth trend from this period</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader><CardTitle className="text-sm">Break-even Point</CardTitle></CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(pl.expenses / ((pl.grossMargin ?? 0) / 100 || 1))}</div>
-                    <p className="text-xs text-muted-foreground mt-1">Monthly revenue needed to cover expenses</p>
-                  </CardContent>
-                </Card>
-              </div>
-            </EnterpriseGate>
+            <EnterpriseGate
+              feature="Advanced Analytics"
+              description="Cohort analysis, revenue forecasting, product performance trends, and customizable insights dashboards are actively being built. You'll be notified when they're ready."
+              comingSoon
+            />
           </div>
         </>
       ) : null}

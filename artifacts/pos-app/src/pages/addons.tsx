@@ -2,7 +2,7 @@ import { useAuth } from "@/context/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Crown, BarChart3, Mail, GitBranch, Headphones, Check, Lock } from "lucide-react";
+import { Crown, BarChart3, Mail, GitBranch, Headphones, Check, Lock, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 
 const ADDONS = [
@@ -13,6 +13,7 @@ const ADDONS = [
     icon: BarChart3,
     color: "text-blue-600",
     bg: "bg-blue-50",
+    comingSoon: true,
   },
   {
     id: "email",
@@ -21,6 +22,7 @@ const ADDONS = [
     icon: Mail,
     color: "text-emerald-600",
     bg: "bg-emerald-50",
+    comingSoon: true,
   },
   {
     id: "multibranch",
@@ -29,6 +31,7 @@ const ADDONS = [
     icon: GitBranch,
     color: "text-violet-600",
     bg: "bg-violet-50",
+    comingSoon: true,
   },
   {
     id: "support",
@@ -37,6 +40,7 @@ const ADDONS = [
     icon: Headphones,
     color: "text-amber-600",
     bg: "bg-amber-50",
+    comingSoon: false,
   },
 ];
 
@@ -77,29 +81,46 @@ export default function Addons() {
       )}
 
       <div className="grid md:grid-cols-2 gap-6">
-        {ADDONS.map(addon => (
-          <Card key={addon.id} className={`relative overflow-hidden ${!isEnterprise ? "opacity-80" : ""}`}>
-            {!isEnterprise && (
+        {ADDONS.map(addon => {
+          const isLocked = !isEnterprise;
+          const showComingSoon = addon.comingSoon;
+
+          return (
+            <Card key={addon.id} className={`relative overflow-hidden transition-all ${isLocked ? "opacity-75" : ""}`}>
+              {/* Top-right badge */}
               <div className="absolute top-3 right-3">
-                <Lock className="w-4 h-4 text-muted-foreground" />
+                {showComingSoon ? (
+                  <Badge variant="secondary" className="gap-1 text-xs bg-primary/10 text-primary border-primary/20">
+                    <Sparkles className="w-3 h-3" /> Coming Soon
+                  </Badge>
+                ) : isLocked ? (
+                  <Lock className="w-4 h-4 text-muted-foreground" />
+                ) : (
+                  <Badge variant="default" className="bg-emerald-500 text-xs gap-1">
+                    <Check className="w-3 h-3" /> Active
+                  </Badge>
+                )}
               </div>
-            )}
-            {isEnterprise && (
-              <div className="absolute top-3 right-3">
-                <Badge variant="default" className="bg-emerald-500 text-xs gap-1">
-                  <Check className="w-3 h-3" /> Active
-                </Badge>
-              </div>
-            )}
-            <CardHeader>
-              <div className={`w-12 h-12 ${addon.bg} rounded-xl flex items-center justify-center mb-3`}>
-                <addon.icon className={`w-6 h-6 ${addon.color}`} />
-              </div>
-              <CardTitle className="text-lg">{addon.title}</CardTitle>
-              <CardDescription>{addon.description}</CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
+
+              <CardHeader>
+                <div className={`w-12 h-12 ${addon.bg} rounded-xl flex items-center justify-center mb-3`}>
+                  <addon.icon className={`w-6 h-6 ${addon.color}`} />
+                </div>
+                <CardTitle className="text-lg">{addon.title}</CardTitle>
+                <CardDescription>{addon.description}</CardDescription>
+              </CardHeader>
+
+              {showComingSoon && (
+                <CardContent className="pt-0">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/60 rounded-lg px-3 py-2.5">
+                    <Sparkles className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                    We're actively building this — you'll be notified when it's ready.
+                  </div>
+                </CardContent>
+              )}
+            </Card>
+          );
+        })}
       </div>
 
       <div className="mt-8">
@@ -127,16 +148,22 @@ export default function Addons() {
                 ["Attendance Tracking", "—", "—", "✓"],
                 ["Checklist Management", "—", "—", "✓"],
                 ["PDF/Excel Export", "—", "—", "✓"],
-                ["Advanced Analytics", "—", "—", "✓"],
-                ["Email Notifications", "—", "—", "✓"],
-                ["Multi-Branch", "—", "—", "✓"],
+                ["Advanced Analytics", "—", "—", "Coming Soon"],
+                ["Email Notifications", "—", "—", "Coming Soon"],
+                ["Multi-Branch", "—", "—", "Coming Soon"],
                 ["Priority Support", "—", "—", "✓"],
               ].map(([feature, basic, pro, enterprise]) => (
                 <tr key={feature} className="border-b hover:bg-muted/30">
                   <td className="p-4 font-medium">{feature}</td>
                   <td className="p-4 text-center text-muted-foreground">{basic}</td>
                   <td className="p-4 text-center text-muted-foreground">{pro}</td>
-                  <td className="p-4 text-center font-semibold text-amber-700">{enterprise}</td>
+                  <td className={`p-4 text-center font-semibold ${enterprise === "Coming Soon" ? "text-primary/70 text-xs" : "text-amber-700"}`}>
+                    {enterprise === "Coming Soon" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" /> Coming Soon
+                      </span>
+                    ) : enterprise}
+                  </td>
                 </tr>
               ))}
             </tbody>
