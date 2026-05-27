@@ -30,10 +30,10 @@ export interface BusinessTypeConfig {
 
 export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
   supermarket: {
-    label: "Supermarket / Grocery (Retailer)",
+    label: "Supermarket / Grocery",
     shortLabel: "Supermarket",
     emoji: "🛒",
-    tagline: "Retail grocery store, supermarket & provision shop",
+    tagline: "Retail & wholesale grocery, supermarket & provision shop",
     description: "Manage high-volume stock, multiple POS terminals, and supplier relationships with ease.",
     accentClass: "emerald",
     bgClass: "bg-emerald-500",
@@ -134,10 +134,10 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     demoPassword: "Demo1234!",
   },
   food: {
-    label: "Food & Restaurant (Retail)",
-    shortLabel: "Food Retail",
+    label: "Food & Restaurant",
+    shortLabel: "Food & Restaurant",
     emoji: "🍽️",
-    tagline: "Restaurant, canteen, fast food & food retail shop",
+    tagline: "Restaurant, canteen, fast food, food retail & distribution",
     description: "Track food orders, manage your menu, monitor daily revenue, and coordinate your kitchen staff.",
     accentClass: "red",
     bgClass: "bg-red-500",
