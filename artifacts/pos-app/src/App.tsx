@@ -178,8 +178,11 @@ function AppRoutes() {
         <Route path="/checklists" component={Checklists} />
         <Route path="/addons" component={Addons} />
 
-        {/* E-commerce */}
+        {/* E-commerce / Online Store */}
         <Route path="/ecommerce" component={EcommercePage} />
+        <Route path="/shop" component={EcommerceComingSoon} />
+        <Route path="/shop/coming-soon" component={EcommerceComingSoon} />
+        <Route path="/shop/:slug" component={Storefront} />
 
         {/* Admin */}
         <Route path="/admin" component={Admin} />
