@@ -1,14 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/context/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Store, Users, TrendingUp, CreditCard, Trash2, CalendarPlus, Globe, ShoppingBag } from "lucide-react";
+import { Loader2, Store, Users, TrendingUp, CreditCard, Trash2, CalendarPlus, Globe, ShoppingBag, QrCode, Download, Copy, Check, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/currency";
+import { QRCodeCanvas } from "qrcode.react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -148,7 +150,13 @@ export default function Admin() {
           <TabsTrigger value="stores" className="gap-1.5"><Store className="w-3.5 h-3.5" />POS Stores</TabsTrigger>
           <TabsTrigger value="online-stores" className="gap-1.5"><Globe className="w-3.5 h-3.5" />Online Stores</TabsTrigger>
           <TabsTrigger value="waitlist" className="gap-1.5"><ShoppingBag className="w-3.5 h-3.5" />E-Commerce Waitlist</TabsTrigger>
+          <TabsTrigger value="share" className="gap-1.5"><QrCode className="w-3.5 h-3.5" />Share & QR Code</TabsTrigger>
         </TabsList>
+
+        {/* Share & QR Code */}
+        <TabsContent value="share">
+          <SignupQRCode />
+        </TabsContent>
 
         {/* POS Stores */}
         <TabsContent value="stores">
@@ -290,6 +298,147 @@ function AdminWaitlist() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// ─── Signup QR Code ───────────────────────────────────────────────────────────
+
+const BUSINESS_LINKS = [
+  { label: "General Signup", path: "/signup", color: "#6366f1" },
+  { label: "Supermarket", path: "/signup?type=supermarket", color: "#10b981" },
+  { label: "Fashion & Clothing", path: "/signup?type=fashion", color: "#ec4899" },
+  { label: "Food & Restaurant", path: "/signup?type=food", color: "#f59e0b" },
+  { label: "Salon & Spa", path: "/signup?type=salon", color: "#8b5cf6" },
+  { label: "Fashion Designer", path: "/signup?type=tailor", color: "#06b6d4" },
+];
+
+function SignupQRCode() {
+  const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const [selected, setSelected] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const origin = window.location.origin;
+  const link = BUSINESS_LINKS[selected];
+  const fullUrl = `${origin}${BASE_PATH}${link.path}`;
+
+  const download = useCallback(() => {
+    const canvas = document.querySelector("#signup-qr canvas") as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `retailpulse-signup-qr-${link.label.toLowerCase().replace(/\s+/g, "-")}.png`;
+    a.click();
+  }, [link.label]);
+
+  const copyLink = useCallback(() => {
+    navigator.clipboard.writeText(fullUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }, [fullUrl]);
+
+  return (
+    <div className="grid md:grid-cols-2 gap-6">
+      {/* Left — QR display */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <QrCode className="w-5 h-5" /> Signup QR Code
+          </CardTitle>
+          <CardDescription>Scan to go directly to the RetailPulse signup page. Print and share with potential customers.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center gap-5">
+          {/* QR Code */}
+          <div id="signup-qr" className="p-5 bg-white rounded-2xl border-2 shadow-sm" style={{ borderColor: link.color }}>
+            <QRCodeCanvas
+              ref={canvasRef}
+              value={fullUrl}
+              size={220}
+              bgColor="#ffffff"
+              fgColor="#0f172a"
+              level="H"
+              imageSettings={{
+                src: `${BASE_PATH}/logo.png`,
+                x: undefined,
+                y: undefined,
+                height: 40,
+                width: 40,
+                excavate: true,
+              }}
+            />
+          </div>
+
+          {/* Label below QR */}
+          <div className="text-center">
+            <p className="font-semibold text-sm">{link.label}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Start your free 7-day trial</p>
+          </div>
+
+          {/* URL pill */}
+          <div className="flex w-full gap-2">
+            <Input value={fullUrl} readOnly className="text-xs font-mono h-8 bg-muted/50" />
+            <Button variant="outline" size="sm" className="h-8 px-3 gap-1.5 shrink-0" onClick={copyLink}>
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? "Copied!" : "Copy"}
+            </Button>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-2 w-full">
+            <Button className="flex-1 gap-2" onClick={download}>
+              <Download className="w-4 h-4" /> Download PNG
+            </Button>
+            <a href={fullUrl} target="_blank" rel="noreferrer" className="flex-1">
+              <Button variant="outline" className="w-full gap-2">
+                <ExternalLink className="w-4 h-4" /> Open Link
+              </Button>
+            </a>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Right — Link selector */}
+      <div className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Choose Signup Link</CardTitle>
+            <CardDescription>Generate a QR code for a specific business type so sign-ups are pre-configured.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {BUSINESS_LINKS.map((bl, i) => (
+              <button
+                key={i}
+                onClick={() => setSelected(i)}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-all ${
+                  selected === i ? "border-primary bg-primary/5" : "border-border hover:border-border/80 hover:bg-muted/40"
+                }`}
+              >
+                <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: bl.color }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{bl.label}</p>
+                  <p className="text-xs text-muted-foreground font-mono truncate">{bl.path}</p>
+                </div>
+                {selected === i && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-muted/30">
+          <CardContent className="pt-4 pb-4">
+            <h4 className="text-sm font-semibold mb-2">How to use</h4>
+            <ul className="text-xs text-muted-foreground space-y-1.5">
+              <li>• <strong>Print</strong> the QR code and display it at trade shows, markets, or on flyers</li>
+              <li>• <strong>Share the link</strong> on WhatsApp, Instagram, or via SMS to potential customers</li>
+              <li>• <strong>Business-type links</strong> pre-select the store type on signup for a smoother onboarding</li>
+              <li>• The RetailPulse logo is embedded in the QR for brand recognition</li>
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
 
