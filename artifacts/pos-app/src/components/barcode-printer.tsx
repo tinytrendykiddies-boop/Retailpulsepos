@@ -87,7 +87,10 @@ function BarcodeImage({ sku, barcodeWidth, barcodeHeight, fontSize }: { sku: str
         format: "CODE128",
         width: barcodeWidth,
         height: barcodeHeight,
-        displayValue: false,
+        displayValue: true,
+        font: "monospace",
+        fontSize: Math.round(fontSize * 1.5),
+        textMargin: 2,
         margin: 0,
       });
     } catch {
@@ -168,7 +171,10 @@ export function BarcodePrinter({ open, onClose, products, storeName = "" }: Barc
             format: "CODE128",
             width: sz.barcodeWidth,
             height: sz.barcodeHeight,
-            displayValue: false,
+            displayValue: true,
+            font: "monospace",
+            fontSize: Math.round(sz.fontSize * 1.5),
+            textMargin: 2,
             margin: 0,
           });
         } catch {}
