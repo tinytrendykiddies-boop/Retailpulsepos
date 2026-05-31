@@ -71,11 +71,9 @@ router.get("/credits", async (req, res) => {
 router.patch("/sender", async (req, res) => {
   const storeId = req.user!.storeId;
   const plan = req.store?.plan ?? "basic";
-  const { senderName } = req.body as { senderName: string };
-  if (!senderName || !senderName.trim()) {
-    return res.status(400).json({ error: "Sender name is required" });
-  }
-  const trimmed = senderName.trim().replace(/\s+/g, "").slice(0, 11);
+  const { senderName } = req.body as { senderName?: string };
+  // Allow empty/null to reset to platform default
+  const trimmed = senderName ? senderName.trim().replace(/\s+/g, "").slice(0, 11) : null;
   await getOrCreateCredits(storeId, plan);
   await db.update(smsCreditsTable).set({ senderName: trimmed, updatedAt: new Date() })
     .where(eq(smsCreditsTable.storeId, storeId));

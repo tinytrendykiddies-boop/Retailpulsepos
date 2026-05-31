@@ -185,20 +185,18 @@ export default function SmsPage() {
     }
   }
 
-  async function handleSaveSender() {
-    const name = senderInput.trim().replace(/\s+/g, "").slice(0, 11);
-    if (!name) { toast({ title: "Enter a sender name", variant: "destructive" }); return; }
+  async function handleSaveSender(resetToDefault = false) {
     setSenderSaving(true);
     try {
       const res = await fetch(`${BASE}/api/sms/sender`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ senderName: name }),
+        body: JSON.stringify({ senderName: resetToDefault ? "" : senderInput.trim().replace(/\s+/g, "").slice(0, 11) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast({ title: `Sender name set to "${data.senderName}"` });
+      toast({ title: resetToDefault ? "Sender reset to default (Retailpulsepos)" : `Sender name set to "${data.senderName}"` });
       queryClient.invalidateQueries({ queryKey: ["sms-credits"] });
       setSenderOpen(false);
     } catch (e: any) {
@@ -511,30 +509,34 @@ export default function SmsPage() {
             <DialogTitle>SMS Sender Name</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">
-              This is the name your customers will see when they receive your SMS.
-              Max 11 characters, no spaces.
-            </p>
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-800 space-y-1">
+              <p className="font-bold">⚠️ Sender name must be pre-registered with Termii</p>
+              <p>Any name you set here must first be approved by Termii, otherwise SMS will fail. The default <strong>Retailpulsepos</strong> is already registered and working.</p>
+              <p>To register a custom name, contact your Termii account manager or email <strong>hello@termii.com</strong>.</p>
+            </div>
             <div>
-              <label className="text-sm font-medium block mb-1">Sender Name</label>
+              <label className="text-sm font-medium block mb-1">Custom Sender Name</label>
               <Input
                 value={senderInput}
                 onChange={e => setSenderInput(e.target.value.replace(/\s+/g, "").slice(0, 11))}
-                placeholder="e.g. TinyTrendy"
+                placeholder="Only if registered with Termii"
                 maxLength={11}
               />
-              <p className="text-xs text-muted-foreground mt-1">{senderInput.length}/11 characters</p>
-            </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-              <strong>Note:</strong> To deliver to DND numbers, your sender name must be registered with Termii.
-              Contact <a href="mailto:support@retailpulsepos.com" className="underline">support</a> to register it.
+              <p className="text-xs text-muted-foreground mt-1">{senderInput.length}/11 characters · no spaces</p>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSenderOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveSender} disabled={senderSaving || !senderInput.trim()} className="gap-2">
+          <DialogFooter className="flex-col gap-2 sm:flex-row">
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto text-muted-foreground"
+              onClick={() => handleSaveSender(true)}
+              disabled={senderSaving}
+            >
+              Reset to default
+            </Button>
+            <Button onClick={() => handleSaveSender(false)} disabled={senderSaving || !senderInput.trim()} className="gap-2 w-full sm:w-auto">
               {senderSaving && <Loader2 className="w-4 h-4 animate-spin" />}
-              Save
+              Save Custom Name
             </Button>
           </DialogFooter>
         </DialogContent>
