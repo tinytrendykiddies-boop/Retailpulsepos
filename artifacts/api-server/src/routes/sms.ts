@@ -172,38 +172,52 @@ router.post("/send", async (req, res) => {
       return res.status(400).json({ error: "No valid phone numbers after normalisation." });
     }
 
-    const endpoint = normalised.length === 1
-      ? `${TERMII_API_URL}/sms/send`
-      : `${TERMII_API_URL}/sms/send/bulk`;
+    // Termii bulk endpoint has a ~10 recipient limit — chunk into batches of 10
+    const BATCH_SIZE = 10;
+    const chunks: string[][] = [];
+    for (let i = 0; i < normalised.length; i += BATCH_SIZE) {
+      chunks.push(normalised.slice(i, i + BATCH_SIZE));
+    }
 
-    const body = {
-      api_key: apiKey,
-      to: normalised.length === 1 ? normalised[0] : normalised,
-      from: senderId,
-      sms: message,
-      type: "plain",
-      channel: "generic",
-    };
+    req.log.info({ total: normalised.length, batches: chunks.length }, "Sending SMS in batches");
 
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    for (const chunk of chunks) {
+      const endpoint = chunk.length === 1
+        ? `${TERMII_API_URL}/sms/send`
+        : `${TERMII_API_URL}/sms/send/bulk`;
 
-    const raw = await response.text();
-    req.log.info({ termiiStatus: response.status, termiiBody: raw }, "Termii API response");
+      const body = {
+        api_key: apiKey,
+        to: chunk.length === 1 ? chunk[0] : chunk,
+        from: senderId,
+        sms: message,
+        type: "plain",
+        channel: "generic",
+      };
 
-    let data: { message_id?: string; message_id_str?: string; code?: string; message?: string } = {};
-    try { data = JSON.parse(raw); } catch { /* non-JSON response */ }
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
 
-    termiiMessageId = data.message_id_str ?? data.message_id ?? null;
+      const raw = await response.text();
+      req.log.info({ termiiStatus: response.status, termiiBody: raw, batchSize: chunk.length }, "Termii batch response");
 
-    // Termii returns HTTP 200 even for errors — check the `code` field
-    if (!response.ok || (data.code && data.code !== "ok")) {
-      status = "failed";
-      termiiError = data.message ?? `HTTP ${response.status}`;
-      req.log.warn({ termiiError, termiiBody: raw }, "Termii SMS send failed");
+      let data: { message_id?: string; message_id_str?: string; code?: string; message?: string } = {};
+      try { data = JSON.parse(raw); } catch { /* non-JSON */ }
+
+      if (!termiiMessageId) termiiMessageId = data.message_id_str ?? data.message_id ?? null;
+
+      if (!response.ok || (data.code && data.code !== "ok")) {
+        status = "failed";
+        termiiError = data.message ?? `HTTP ${response.status}`;
+        req.log.warn({ termiiError, termiiBody: raw }, "Termii batch failed");
+        break; // stop sending further batches on first failure
+      }
+
+      // Small pause between batches to avoid rate-limiting
+      if (chunks.length > 1) await new Promise(r => setTimeout(r, 300));
     }
   } catch (err) {
     status = "failed";
