@@ -138,13 +138,19 @@ router.post("/send", async (req, res) => {
   let termiiError: string | null = null;
 
   try {
-    // Normalise Nigerian phone numbers to international format
-    const normalised = phoneNumbers.map(n => {
+    // Normalise Nigerian phone numbers to E.164-like international format (234XXXXXXXXXX = 13 digits)
+    const normalised: string[] = [];
+    const skipped: string[] = [];
+    for (const n of phoneNumbers) {
       const digits = n.replace(/\D/g, "");
-      if (digits.startsWith("0") && digits.length === 11) return "234" + digits.slice(1);
-      if (digits.startsWith("234")) return digits;
-      return digits;
-    }).filter(n => n.length >= 10);
+      let intl: string | null = null;
+      if (digits.startsWith("234") && digits.length === 13) intl = digits;             // already international
+      else if (digits.startsWith("0") && digits.length === 11) intl = "234" + digits.slice(1); // 0XXXXXXXXXX → 234XXXXXXXXXX
+      else if (!digits.startsWith("0") && !digits.startsWith("234") && digits.length === 10) intl = "234" + digits; // XXXXXXXXXX → 234XXXXXXXXXX
+      if (intl) normalised.push(intl);
+      else skipped.push(n);
+    }
+    if (skipped.length > 0) req.log.warn({ skipped }, "Phone numbers skipped (could not normalise to international format)");
 
     if (normalised.length === 0) {
       return res.status(400).json({ error: "No valid phone numbers after normalisation." });
