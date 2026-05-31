@@ -135,6 +135,7 @@ router.post("/send", async (req, res) => {
   const senderId = getSenderId();
   let termiiMessageId: string | null = null;
   let status = "sent";
+  let termiiError: string | null = null;
 
   try {
     // Normalise Nigerian phone numbers to international format
@@ -143,47 +144,49 @@ router.post("/send", async (req, res) => {
       if (digits.startsWith("0") && digits.length === 11) return "234" + digits.slice(1);
       if (digits.startsWith("234")) return digits;
       return digits;
+    }).filter(n => n.length >= 10);
+
+    if (normalised.length === 0) {
+      return res.status(400).json({ error: "No valid phone numbers after normalisation." });
+    }
+
+    const endpoint = normalised.length === 1
+      ? `${TERMII_API_URL}/sms/send`
+      : `${TERMII_API_URL}/sms/send/bulk`;
+
+    const body = {
+      api_key: apiKey,
+      to: normalised.length === 1 ? normalised[0] : normalised,
+      from: senderId,
+      sms: message,
+      type: "plain",
+      channel: "generic",
+    };
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     });
 
-    if (normalised.length === 1) {
-      // Single SMS
-      const body = {
-        api_key: apiKey,
-        to: normalised[0],
-        from: senderId,
-        sms: message,
-        type: "plain",
-        channel: "generic",
-      };
-      const response = await fetch(`${TERMII_API_URL}/sms/send`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await response.json() as { message_id?: string; message?: string };
-      termiiMessageId = data.message_id ?? null;
-      if (!response.ok) status = "failed";
-    } else {
-      // Bulk SMS
-      const body = {
-        api_key: apiKey,
-        to: normalised,
-        from: senderId,
-        sms: message,
-        type: "plain",
-        channel: "generic",
-      };
-      const response = await fetch(`${TERMII_API_URL}/sms/send/bulk`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await response.json() as { message_id?: string; message?: string };
-      termiiMessageId = data.message_id ?? null;
-      if (!response.ok) status = "failed";
+    const raw = await response.text();
+    req.log.info({ termiiStatus: response.status, termiiBody: raw }, "Termii API response");
+
+    let data: { message_id?: string; message_id_str?: string; code?: string; message?: string } = {};
+    try { data = JSON.parse(raw); } catch { /* non-JSON response */ }
+
+    termiiMessageId = data.message_id_str ?? data.message_id ?? null;
+
+    // Termii returns HTTP 200 even for errors — check the `code` field
+    if (!response.ok || (data.code && data.code !== "ok")) {
+      status = "failed";
+      termiiError = data.message ?? `HTTP ${response.status}`;
+      req.log.warn({ termiiError, termiiBody: raw }, "Termii SMS send failed");
     }
-  } catch {
+  } catch (err) {
     status = "failed";
+    termiiError = String(err);
+    req.log.error({ err }, "Termii SMS send exception");
   }
 
   const creditsUsed = status === "failed" ? 0 : creditsNeeded;
@@ -215,7 +218,9 @@ router.post("/send", async (req, res) => {
     recipients: phoneNumbers.length,
     creditsUsed,
     remainingBalance: credits.balance - creditsUsed,
-    message: status === "sent" ? `SMS sent to ${phoneNumbers.length} recipient${phoneNumbers.length > 1 ? "s" : ""}` : "SMS failed to send",
+    message: status === "sent"
+      ? `SMS sent to ${phoneNumbers.length} recipient${phoneNumbers.length > 1 ? "s" : ""}`
+      : termiiError ? `SMS failed: ${termiiError}` : "SMS failed to send",
   });
 });
 
