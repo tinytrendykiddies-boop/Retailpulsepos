@@ -286,15 +286,6 @@ export default function SmsPage() {
             <span className="font-bold text-lg">{credits.balance}</span>
             <span className="text-muted-foreground"> / {credits.monthlyAllowance}/mo</span>
           </div>
-          <button
-            onClick={() => { setSenderInput(credits.senderName ?? ""); setSenderOpen(true); }}
-            className="bg-card border rounded-xl px-4 py-2 text-sm hover:bg-muted transition-colors text-left"
-            title="Set SMS sender name"
-          >
-            <span className="text-muted-foreground">Sender: </span>
-            <span className="font-medium">{credits.senderName ?? "Retailpulse"}</span>
-            <span className="text-primary text-xs ml-1.5">Edit</span>
-          </button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTopupOpen(true)}>
             <Plus className="w-4 h-4" /> Top Up
           </Button>
@@ -365,6 +356,12 @@ export default function SmsPage() {
                 {message.length}/160
               </span>
             </div>
+            {store?.name && (
+              <div className="flex items-center gap-1.5 mb-1.5 px-3 py-1.5 bg-primary/5 border border-primary/20 rounded-lg text-xs text-primary">
+                <span className="font-semibold">[{store.name}]</span>
+                <span className="text-muted-foreground">will be added to the start of every message</span>
+              </div>
+            )}
             <Textarea
               placeholder="Type your message here..."
               value={message}

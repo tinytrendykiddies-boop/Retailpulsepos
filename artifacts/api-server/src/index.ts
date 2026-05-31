@@ -6,6 +6,8 @@ import { inArray, sql } from "drizzle-orm";
 async function runMigrations() {
   // Add sender_name column to sms_credits if it doesn't exist yet
   await db.execute(sql`ALTER TABLE sms_credits ADD COLUMN IF NOT EXISTS sender_name text`);
+  // Clear any custom sender names — only the platform-registered sender ID works with Termii
+  await db.execute(sql`UPDATE sms_credits SET sender_name = NULL WHERE sender_name IS NOT NULL`);
 }
 
 async function applyGrantedSubscriptions() {

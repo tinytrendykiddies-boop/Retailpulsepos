@@ -135,6 +135,14 @@ router.post("/send", async (req, res) => {
   if (!Array.isArray(phoneNumbers) || phoneNumbers.length === 0) return res.status(400).json({ error: "At least one phone number required" });
   if (message.length > 160) return res.status(400).json({ error: "Message must be 160 characters or less" });
 
+  // Prepend store name so recipients always know who sent the message.
+  // Skip if the message already starts with the store name (e.g. typed manually).
+  const storeName = req.store?.name ?? "";
+  const prefix = storeName ? `[${storeName}] ` : "";
+  const outgoingMessage = (storeName && !message.startsWith(`[${storeName}]`) && !message.startsWith(storeName))
+    ? `${prefix}${message}`
+    : message;
+
   const credits = await getOrCreateCredits(storeId, plan);
   const creditsNeeded = phoneNumbers.length;
 
@@ -188,7 +196,7 @@ router.post("/send", async (req, res) => {
         api_key: apiKey,
         to: chunk.length === 1 ? chunk[0] : chunk,
         from: senderId,
-        sms: message,
+        sms: outgoingMessage,
         type: "plain",
         channel: "generic",
       };
