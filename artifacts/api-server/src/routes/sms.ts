@@ -63,7 +63,23 @@ router.get("/credits", async (req, res) => {
     creditPricePerSms: CREDIT_PRICE_PER_SMS,
     isEnabled: allowance > 0,
     plan,
+    senderName: credits.senderName ?? null,
   });
+});
+
+// PATCH /api/sms/sender — update the store's custom SMS sender name
+router.patch("/sender", async (req, res) => {
+  const storeId = req.user!.storeId;
+  const plan = req.store?.plan ?? "basic";
+  const { senderName } = req.body as { senderName: string };
+  if (!senderName || !senderName.trim()) {
+    return res.status(400).json({ error: "Sender name is required" });
+  }
+  const trimmed = senderName.trim().replace(/\s+/g, "").slice(0, 11);
+  await getOrCreateCredits(storeId, plan);
+  await db.update(smsCreditsTable).set({ senderName: trimmed, updatedAt: new Date() })
+    .where(eq(smsCreditsTable.storeId, storeId));
+  return res.json({ senderName: trimmed });
 });
 
 // GET /api/sms/logs — SMS send history
@@ -132,7 +148,7 @@ router.post("/send", async (req, res) => {
     });
   }
 
-  const senderId = getSenderId();
+  const senderId = credits.senderName || getSenderId();
   let termiiMessageId: string | null = null;
   let status = "sent";
   let termiiError: string | null = null;

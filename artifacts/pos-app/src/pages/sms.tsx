@@ -56,7 +56,7 @@ interface SmsLog {
 interface Credits {
   balance: number; totalSent: number; monthlyAllowance: number;
   allowanceResetAt: string | null; creditPricePerSms: number;
-  isEnabled: boolean; plan: string;
+  isEnabled: boolean; plan: string; senderName: string | null;
 }
 
 export default function SmsPage() {
@@ -73,6 +73,9 @@ export default function SmsPage() {
   const [topupOpen, setTopupOpen] = useState(false);
   const [topupCredits, setTopupCredits] = useState("100");
   const [topupLoading, setTopupLoading] = useState(false);
+  const [senderOpen, setSenderOpen] = useState(false);
+  const [senderInput, setSenderInput] = useState("");
+  const [senderSaving, setSenderSaving] = useState(false);
 
   const { data: credits, isLoading: creditsLoading } = useQuery<Credits>({
     queryKey: ["sms-credits"],
@@ -182,6 +185,29 @@ export default function SmsPage() {
     }
   }
 
+  async function handleSaveSender() {
+    const name = senderInput.trim().replace(/\s+/g, "").slice(0, 11);
+    if (!name) { toast({ title: "Enter a sender name", variant: "destructive" }); return; }
+    setSenderSaving(true);
+    try {
+      const res = await fetch(`${BASE}/api/sms/sender`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ senderName: name }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast({ title: `Sender name set to "${data.senderName}"` });
+      queryClient.invalidateQueries({ queryKey: ["sms-credits"] });
+      setSenderOpen(false);
+    } catch (e: any) {
+      toast({ title: e.message || "Failed to save", variant: "destructive" });
+    } finally {
+      setSenderSaving(false);
+    }
+  }
+
   async function handleTopup() {
     const count = Number(topupCredits);
     if (!count || count < 10) { toast({ title: "Minimum 10 credits", variant: "destructive" }); return; }
@@ -256,12 +282,21 @@ export default function SmsPage() {
           <h1 className="text-2xl font-bold">Bulk SMS</h1>
           <p className="text-muted-foreground text-sm mt-0.5">Send branded messages to your customers.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <div className="bg-card border rounded-xl px-4 py-2 text-sm">
             <span className="text-muted-foreground">Credits: </span>
             <span className="font-bold text-lg">{credits.balance}</span>
             <span className="text-muted-foreground"> / {credits.monthlyAllowance}/mo</span>
           </div>
+          <button
+            onClick={() => { setSenderInput(credits.senderName ?? ""); setSenderOpen(true); }}
+            className="bg-card border rounded-xl px-4 py-2 text-sm hover:bg-muted transition-colors text-left"
+            title="Set SMS sender name"
+          >
+            <span className="text-muted-foreground">Sender: </span>
+            <span className="font-medium">{credits.senderName ?? "Retailpulse"}</span>
+            <span className="text-primary text-xs ml-1.5">Edit</span>
+          </button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTopupOpen(true)}>
             <Plus className="w-4 h-4" /> Top Up
           </Button>
@@ -468,6 +503,42 @@ export default function SmsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Sender name dialog */}
+      <Dialog open={senderOpen} onOpenChange={setSenderOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>SMS Sender Name</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              This is the name your customers will see when they receive your SMS.
+              Max 11 characters, no spaces.
+            </p>
+            <div>
+              <label className="text-sm font-medium block mb-1">Sender Name</label>
+              <Input
+                value={senderInput}
+                onChange={e => setSenderInput(e.target.value.replace(/\s+/g, "").slice(0, 11))}
+                placeholder="e.g. TinyTrendy"
+                maxLength={11}
+              />
+              <p className="text-xs text-muted-foreground mt-1">{senderInput.length}/11 characters</p>
+            </div>
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+              <strong>Note:</strong> To deliver to DND numbers, your sender name must be registered with Termii.
+              Contact <a href="mailto:support@retailpulsepos.com" className="underline">support</a> to register it.
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSenderOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveSender} disabled={senderSaving || !senderInput.trim()} className="gap-2">
+              {senderSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Top-up dialog */}
       <Dialog open={topupOpen} onOpenChange={setTopupOpen}>

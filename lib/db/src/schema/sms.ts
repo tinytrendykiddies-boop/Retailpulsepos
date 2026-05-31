@@ -21,6 +21,7 @@ export const smsCreditsTable = pgTable("sms_credits", {
   totalSent: integer("total_sent").notNull().default(0),
   monthlyAllowance: integer("monthly_allowance").notNull().default(0),
   allowanceResetAt: timestamp("allowance_reset_at"),
+  senderName: text("sender_name"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

@@ -1,7 +1,12 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { db, storesTable } from "@workspace/db";
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
+
+async function runMigrations() {
+  // Add sender_name column to sms_credits if it doesn't exist yet
+  await db.execute(sql`ALTER TABLE sms_credits ADD COLUMN IF NOT EXISTS sender_name text`);
+}
 
 async function applyGrantedSubscriptions() {
   const raw = process.env.GRANT_ENTERPRISE_STORE_IDS;
@@ -36,5 +41,6 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  runMigrations().catch(e => logger.error({ err: e }, "Failed to run migrations"));
   applyGrantedSubscriptions().catch(e => logger.error({ err: e }, "Failed to apply granted subscriptions"));
 });
