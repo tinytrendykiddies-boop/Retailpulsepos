@@ -227,7 +227,7 @@ export default function SmsPage() {
           </p>
           <div className="grid sm:grid-cols-2 gap-4 mt-6 text-left max-w-md mx-auto">
             {[
-              { plan: "Pro", credits: "500 SMS/month", price: "₦12,000/mo" },
+              { plan: "Pro", credits: "1,000 SMS/month", price: "₦12,000/mo" },
               { plan: "Enterprise", credits: "2,000 SMS/month", price: "₦28,000/mo" },
             ].map(p => (
               <Card key={p.plan} className="border-2 border-primary/20">

@@ -9,7 +9,7 @@ const CREDIT_PRICE_PER_SMS = 3; // ₦3 per SMS top-up
 const PLAN_ALLOWANCES: Record<string, number> = {
   trial: 0,
   basic: 0,
-  pro: 500,
+  pro: 1000,
   enterprise: 2000,
 };
 
