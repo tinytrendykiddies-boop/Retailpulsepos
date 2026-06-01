@@ -22,6 +22,12 @@ async function runMigrations() {
       created_at timestamp NOT NULL DEFAULT now()
     )
   `);
+  // Keep the demo account on enterprise forever
+  await db.execute(sql`
+    UPDATE stores SET plan = 'enterprise', subscription_status = 'active',
+      trial_ends_at = NOW() + INTERVAL '10 years'
+    WHERE email = 'demo@retailpulsepos.com'
+  `);
 }
 
 async function applyGrantedSubscriptions() {
