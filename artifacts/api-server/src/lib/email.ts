@@ -286,6 +286,44 @@ export async function sendLowStockAlert({
   }
 }
 
+export async function sendNewSignupNotification({
+  storeName, ownerName, ownerEmail, businessType, trialEndsAt,
+}: { storeName: string; ownerName: string; ownerEmail: string; businessType: string | null; trialEndsAt: Date }) {
+  const adminEmail = process.env.ADMIN_NOTIFY_EMAIL || process.env.SMTP_USER;
+  if (!adminEmail) return;
+  const t = getTransporter();
+  if (!t) return;
+  const trial = trialEndsAt.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" });
+  const biz = businessType ? businessType.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "Not specified";
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: adminEmail,
+      subject: `🆕 New Signup: ${storeName} — RetailPulse`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(135deg,#1e3a5f,#2563eb)">
+          <h1>🆕 New Store Signed Up</h1>
+          <p>RetailPulse Admin Notification</p>
+        </div>
+        <div class="body">
+          <h2>A new store just joined RetailPulse!</h2>
+          <p>Here are the details:</p>
+          <div class="cred">
+            <div class="cred-row"><span class="cred-label">Store Name</span><span class="cred-val">${storeName}</span></div>
+            <div class="cred-row"><span class="cred-label">Owner</span><span class="cred-val">${ownerName}</span></div>
+            <div class="cred-row"><span class="cred-label">Email</span><span class="cred-val">${ownerEmail}</span></div>
+            <div class="cred-row"><span class="cred-label">Business Type</span><span class="cred-val">${biz}</span></div>
+            <div class="cred-row"><span class="cred-label">Trial Ends</span><span class="cred-val">${trial}</span></div>
+          </div>
+          <a href="${APP_URL}/admin" class="btn" style="background:#2563eb;margin-top:16px">View in Admin Dashboard →</a>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send new signup notification:", err);
+  }
+}
+
 export async function sendStaffInviteEmail({
   name, email, storeName, inviterName, role, tempPassword,
 }: { name: string; email: string; storeName: string; inviterName: string; role?: string; tempPassword?: string }) {

@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { db, usersTable, storesTable } from "@workspace/db";
 import { eq, and, gt } from "drizzle-orm";
 import { signToken, requireAuth } from "../middleware/auth";
-import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail, sendEmailVerificationCode } from "../lib/email";
+import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail, sendEmailVerificationCode, sendNewSignupNotification } from "../lib/email";
 import { sql, lt } from "drizzle-orm";
 
 const router = Router();
@@ -172,6 +172,7 @@ router.post("/signup", async (req, res) => {
   }
 
   sendWelcomeEmail({ name, email: email.toLowerCase(), storeName, password }).catch(() => {});
+  sendNewSignupNotification({ storeName, ownerName: name, ownerEmail: email.toLowerCase(), businessType: businessType || null, trialEndsAt }).catch(() => {});
 
   const token = signToken({
     userId: user.id,
