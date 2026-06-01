@@ -47,6 +47,7 @@ import {
   Tag,
   MessageSquare,
   Globe,
+  Ticket,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -198,6 +199,7 @@ const ALL_SECTIONS: NavSection[] = [
     items: [
       { name: "New Sale", href: "/sales/new", icon: PlusCircle, permission: "pos" },
       { name: "Sales History", href: "/sales", icon: Receipt, permission: "sales" },
+      { name: "Gift Vouchers", href: "/vouchers", icon: Ticket, permission: "sales" },
     ],
   },
   {

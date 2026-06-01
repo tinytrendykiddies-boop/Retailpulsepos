@@ -14,6 +14,7 @@ import PaymentHub from "@/pages/payment-hub";
 import SupplierLedger from "@/pages/supplier-ledger";
 import FundTransfers from "@/pages/fund-transfers";
 import SmsPage from "@/pages/sms";
+import VouchersPage from "@/pages/vouchers";
 
 import AccountingPayments from "@/pages/accounting-payments";
 import AccountingExpenseReports from "@/pages/accounting-expense-reports";
@@ -164,6 +165,7 @@ function AppRoutes() {
         <Route path="/supplier-ledger" component={SupplierLedger} />
         <Route path="/fund-transfers" component={FundTransfers} />
         <Route path="/sms" component={SmsPage} />
+        <Route path="/vouchers" component={VouchersPage} />
 
         {/* Accounting */}
         <Route path="/expenses" component={Expenses} />

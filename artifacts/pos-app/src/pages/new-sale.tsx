@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket } from "lucide-react";
 import { Link } from "wouter";
 import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
 
@@ -119,6 +119,10 @@ export default function NewSale() {
   const [completed, setCompleted] = useState<{ receiptNumber: string; total: number; isCredit: boolean; balance: number } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [barcodeNotFound, setBarcodeNotFound] = useState("");
+  const [voucherCode, setVoucherCode] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; balance: number } | null>(null);
+  const [voucherError, setVoucherError] = useState("");
+  const [validatingVoucher, setValidatingVoucher] = useState(false);
 
   const filteredProducts = products?.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase())
@@ -150,8 +154,28 @@ export default function NewSale() {
     else setCart(prev => prev.map(i => i.productId === productId ? { ...i, quantity: qty } : i));
   };
 
+  const validateVoucher = async () => {
+    if (!voucherCode.trim()) return;
+    setValidatingVoucher(true);
+    setVoucherError("");
+    try {
+      const res = await fetch(`${BASE}/api/vouchers/validate/${encodeURIComponent(voucherCode.trim().toUpperCase())}`, { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid voucher");
+      setAppliedVoucher({ code: data.code, balance: data.balance });
+      setVoucherCode("");
+    } catch (e: any) {
+      setVoucherError(e.message);
+      setAppliedVoucher(null);
+    } finally {
+      setValidatingVoucher(false);
+    }
+  };
+
   const subtotal = cart.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
-  const total = subtotal - discount + tax;
+  const preTotalAfterDiscount = subtotal - discount + tax;
+  const voucherDeduction = appliedVoucher ? Math.min(appliedVoucher.balance, Math.max(0, preTotalAfterDiscount)) : 0;
+  const total = Math.max(0, preTotalAfterDiscount - voucherDeduction);
   const isCredit = paymentMethod === "credit";
   const deposit = isCredit ? (Number(depositPaid) || 0) : total;
   const balance = isCredit ? total - deposit : 0;
@@ -169,6 +193,7 @@ export default function NewSale() {
       };
       if (customerId && customerId !== "none") body.customerId = Number(customerId);
       if (isCredit) body.amountPaid = deposit;
+      if (appliedVoucher) body.voucherCode = appliedVoucher.code;
 
       const res = await fetch(`${BASE}/api/sales`, {
         method: "POST",
@@ -229,7 +254,7 @@ export default function NewSale() {
             )}
             <Separator />
             <div className="flex gap-3">
-              <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); setCustomerId(""); setDepositPaid(""); setPaymentMethod("cash"); }}>New Sale</Button>
+              <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); setCustomerId(""); setDepositPaid(""); setPaymentMethod("cash"); setAppliedVoucher(null); setVoucherCode(""); setVoucherError(""); }}>New Sale</Button>
               <Button variant="outline" className="flex-1" onClick={() => setLocation("/sales")}>View Sales</Button>
             </div>
           </CardContent>
@@ -324,12 +349,41 @@ export default function NewSale() {
                   <Input type="number" min="0" step="0.01" value={tax} onChange={e => setTax(Number(e.target.value))} className="h-8 text-sm" />
                 </div>
               </div>
+
+              {/* Gift Voucher */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1"><Ticket className="w-3 h-3" /> Gift Voucher</label>
+                {appliedVoucher ? (
+                  <div className="flex items-center justify-between mt-1 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+                    <span className="text-xs font-semibold text-emerald-700 font-mono">{appliedVoucher.code}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-emerald-700">-₦{voucherDeduction.toFixed(2)}</span>
+                      <button onClick={() => { setAppliedVoucher(null); setVoucherError(""); }} className="text-emerald-600 hover:text-destructive text-xs">✕</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex gap-1 mt-1">
+                    <Input
+                      placeholder="Enter code"
+                      value={voucherCode}
+                      onChange={e => { setVoucherCode(e.target.value.toUpperCase()); setVoucherError(""); }}
+                      onKeyDown={e => e.key === "Enter" && validateVoucher()}
+                      className="h-8 text-sm font-mono uppercase flex-1"
+                    />
+                    <Button size="sm" variant="outline" className="h-8 px-3 text-xs shrink-0" onClick={validateVoucher} disabled={validatingVoucher || !voucherCode.trim()}>
+                      {validatingVoucher ? <Loader2 className="w-3 h-3 animate-spin" /> : "Apply"}
+                    </Button>
+                  </div>
+                )}
+                {voucherError && <p className="text-xs text-destructive mt-1">{voucherError}</p>}
+              </div>
             </div>
 
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>₦{subtotal.toFixed(2)}</span></div>
               {discount > 0 && <div className="flex justify-between text-muted-foreground"><span>Discount</span><span>-₦{discount.toFixed(2)}</span></div>}
               {tax > 0 && <div className="flex justify-between text-muted-foreground"><span>Tax</span><span>+₦{tax.toFixed(2)}</span></div>}
+              {voucherDeduction > 0 && <div className="flex justify-between text-emerald-600 font-medium"><span>Gift Voucher</span><span>-₦{voucherDeduction.toFixed(2)}</span></div>}
               <div className="flex justify-between font-bold text-base border-t pt-1 mt-1"><span>Total</span><span>₦{total.toFixed(2)}</span></div>
               {isCredit && <div className="flex justify-between text-orange-600 font-medium"><span>Balance owed</span><span>₦{balance.toFixed(2)}</span></div>}
             </div>

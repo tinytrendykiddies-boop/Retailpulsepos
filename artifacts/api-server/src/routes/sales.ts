@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, salesTable, saleItemsTable, staffTable, productsTable, customersTable, storesTable } from "@workspace/db";
+import { db, salesTable, saleItemsTable, staffTable, productsTable, customersTable, storesTable, giftVouchersTable } from "@workspace/db";
 import { eq, and, gte, lte, isNotNull, SQL, sql } from "drizzle-orm";
 import { CreateSaleBody, GetSaleParams, ListSalesQueryParams } from "@workspace/api-zod";
 import { sendSms, buildSaleReceiptSms } from "../lib/sms";
@@ -108,14 +108,29 @@ router.post("/", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid body" });
 
   const { items, staffId, discount = 0, tax = 0, paymentMethod, notes } = parsed.data;
-  const { customerId: rawCustomerId, amountPaid: rawAmountPaid } = req.body;
+  const { customerId: rawCustomerId, amountPaid: rawAmountPaid, voucherCode: rawVoucherCode } = req.body;
   const customerId = rawCustomerId ? Number(rawCustomerId) : null;
+  const voucherCode = typeof rawVoucherCode === "string" && rawVoucherCode.trim() ? rawVoucherCode.trim().toUpperCase() : null;
 
   let subtotal = 0;
   for (const item of items) {
     subtotal += item.quantity * item.unitPrice;
   }
-  const totalAmount = subtotal - discount + tax;
+
+  // Validate voucher before transaction
+  let voucherRow: typeof giftVouchersTable.$inferSelect | null = null;
+  let voucherDeduction = 0;
+  if (voucherCode) {
+    const [found] = await db.select().from(giftVouchersTable)
+      .where(and(eq(giftVouchersTable.storeId, storeId), eq(giftVouchersTable.code, voucherCode)));
+    if (found && found.status === "active" && !(found.expiresAt && found.expiresAt < new Date())) {
+      voucherRow = found;
+      voucherDeduction = Math.min(Number(found.balance), Math.max(0, subtotal - discount + tax));
+    }
+  }
+
+  const effectiveDiscount = discount + voucherDeduction;
+  const totalAmount = Math.max(0, subtotal - effectiveDiscount + tax);
   const receiptNumber = generateReceiptNumber();
 
   const amountPaid = paymentMethod === "credit"
@@ -130,12 +145,23 @@ router.post("/", async (req, res) => {
       customerId,
       totalAmount: String(totalAmount),
       amountPaid,
-      discount: String(discount),
+      discount: String(effectiveDiscount),
       tax: String(tax),
       paymentMethod,
       status: "completed",
-      notes: notes ?? null,
+      notes: voucherCode ? `${notes ? notes + " | " : ""}Voucher: ${voucherCode}` : (notes ?? null),
     }).returning();
+
+    // Redeem voucher inside the transaction
+    if (voucherRow && voucherDeduction > 0) {
+      const newBalance = Number(voucherRow.balance) - voucherDeduction;
+      await tx.update(giftVouchersTable)
+        .set({
+          balance: String(newBalance),
+          status: newBalance <= 0 ? "used" : "active",
+        })
+        .where(eq(giftVouchersTable.id, voucherRow.id));
+    }
 
     for (const item of items) {
       await tx.insert(saleItemsTable).values({

@@ -8,6 +8,20 @@ async function runMigrations() {
   await db.execute(sql`ALTER TABLE sms_credits ADD COLUMN IF NOT EXISTS sender_name text`);
   // Clear any custom sender names — only the platform-registered sender ID works with Termii
   await db.execute(sql`UPDATE sms_credits SET sender_name = NULL WHERE sender_name IS NOT NULL`);
+  // Gift vouchers table
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS gift_vouchers (
+      id serial PRIMARY KEY,
+      store_id integer NOT NULL,
+      code text NOT NULL,
+      value numeric(12,2) NOT NULL,
+      balance numeric(12,2) NOT NULL,
+      note text,
+      status text NOT NULL DEFAULT 'active',
+      expires_at timestamp,
+      created_at timestamp NOT NULL DEFAULT now()
+    )
+  `);
 }
 
 async function applyGrantedSubscriptions() {

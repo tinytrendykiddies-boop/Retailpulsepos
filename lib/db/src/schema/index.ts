@@ -16,3 +16,4 @@ export * from "./customers";
 export * from "./fund-transfers";
 export * from "./sms";
 export * from "./ecommerce";
+export * from "./vouchers";
