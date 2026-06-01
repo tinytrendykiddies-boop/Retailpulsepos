@@ -4,11 +4,14 @@ import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, ArrowRight, ChevronDown } from "lucide-react";
+import { Loader2, ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import { BUSINESS_TYPE_LIST } from "@/lib/business-types";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const LOGO = `${import.meta.env.BASE_URL}logo.png`;
+
+const DEMO_EMAIL = "demo@retailpulsepos.com";
+const DEMO_PASSWORD = "Demo1234!";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -17,27 +20,43 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [showDirect, setShowDirect] = useState(false);
+
+  const doLogin = async (loginEmail: string, loginPassword: string) => {
+    const res = await fetch(`${BASE}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Login failed");
+    await refetch();
+    setLocation("/");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      const res = await fetch(`${BASE}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "Login failed"); return; }
-      await refetch();
-      setLocation("/");
-    } catch {
-      setError("Network error. Please try again.");
+      await doLogin(email, password);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Network error. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTryDemo = async () => {
+    setError("");
+    setDemoLoading(true);
+    try {
+      await doLogin(DEMO_EMAIL, DEMO_PASSWORD);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not load demo. Please try again.");
+      setDemoLoading(false);
     }
   };
 
@@ -50,7 +69,19 @@ export default function Login() {
         </div>
 
         <h2 className="text-2xl font-bold text-white text-center mb-2">Welcome back</h2>
-        <p className="text-slate-400 text-center mb-8">Select your store type to sign in</p>
+        <p className="text-slate-400 text-center mb-6">Select your store type to sign in</p>
+
+        {/* Try Demo banner */}
+        <button
+          onClick={handleTryDemo}
+          disabled={demoLoading}
+          className="w-full mb-6 flex items-center justify-center gap-2.5 rounded-xl border border-indigo-400/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 hover:text-indigo-200 transition-all py-3 px-4 text-sm font-medium disabled:opacity-60"
+        >
+          {demoLoading
+            ? <Loader2 className="w-4 h-4 animate-spin" />
+            : <Sparkles className="w-4 h-4" />}
+          Try the live demo — no signup needed
+        </button>
 
         {/* Business type tiles */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
@@ -100,14 +131,13 @@ export default function Login() {
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                   Sign In
                 </Button>
-                <div className="text-center">
-                  <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary">
-                    Forgot your password?
-                  </Link>
-                </div>
               </form>
             </CardContent>
           </Card>
+        )}
+
+        {error && !showDirect && (
+          <p className="text-sm text-red-400 bg-red-400/10 px-3 py-2 rounded-md text-center mt-2">{error}</p>
         )}
 
         <p className="text-center text-sm text-slate-500 mt-6">
