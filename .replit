@@ -41,7 +41,7 @@ GRANT_ENTERPRISE_STORE_IDS = "1,3"
 
 [userenv.shared]
 SMTP_HOST = "mail.retailpulsepos.com"
-SMTP_PORT = "465"
-SMTP_SECURE = "true"
-EMAIL_FROM = "RetailPulsePOS <info@retailpulsepos.com>"
+SMTP_PORT = "587"
+SMTP_SECURE = "false"
+EMAIL_FROM = "RetailPulse <info@retailpulsepos.com>"
 EMAIL_DOMAIN = "retailpulsepos.com"
