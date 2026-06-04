@@ -286,6 +286,50 @@ export async function sendLowStockAlert({
   }
 }
 
+export async function sendSubscriptionExpiryReminder({
+  name, email, storeName, plan, expiresAt, daysLeft, isTrialExpiry,
+}: {
+  name: string; email: string; storeName: string; plan: string;
+  expiresAt: Date; daysLeft: number; isTrialExpiry: boolean;
+}) {
+  const t = getTransporter();
+  if (!t) return;
+  const planLabel = plan === "trial" ? "Free Trial" : plan.charAt(0).toUpperCase() + plan.slice(1);
+  const expiryDateStr = expiresAt.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" });
+  const urgencyColor = daysLeft <= 3 ? "#dc2626" : daysLeft <= 7 ? "#d97706" : "#2563eb";
+  const ctaText = isTrialExpiry ? "Subscribe Now to Keep Access" : "Renew Subscription";
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `⏰ ${daysLeft} day${daysLeft === 1 ? "" : "s"} left on your RetailPulse ${isTrialExpiry ? "free trial" : "subscription"} — ${storeName}`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(135deg,${urgencyColor},${urgencyColor}cc)">
+          <h1>⏰ ${daysLeft} Day${daysLeft === 1 ? "" : "s"} Left</h1>
+          <p>${isTrialExpiry ? "Free Trial Expiring" : "Subscription Expiring"} — ${storeName}</p>
+        </div>
+        <div class="body">
+          <h2>Hi ${name},</h2>
+          <p>Your <strong>${planLabel}</strong> ${isTrialExpiry ? "free trial" : "subscription"} at <strong>${storeName}</strong> expires on <strong>${expiryDateStr}</strong>.</p>
+          ${isTrialExpiry
+            ? `<p>After your trial ends, you won't be able to record sales, manage inventory, or access your data until you subscribe. Your data will be safely preserved.</p>`
+            : `<p>After your subscription ends, access to your dashboard will be paused until you renew. All your data is safely preserved.</p>`
+          }
+          <div class="cred">
+            <div class="cred-row"><span class="cred-label">Store</span><span class="cred-val">${storeName}</span></div>
+            <div class="cred-row"><span class="cred-label">Current Plan</span><span class="cred-val" style="text-transform:capitalize">${planLabel}</span></div>
+            <div class="cred-row"><span class="cred-label">Expires</span><span class="cred-val" style="color:${urgencyColor}">${expiryDateStr} (${daysLeft} day${daysLeft === 1 ? "" : "s"})</span></div>
+          </div>
+          <a href="${APP_URL}/subscribe" class="btn" style="background:${urgencyColor};margin-top:16px">${ctaText} →</a>
+          <p style="margin-top:20px;font-size:13px;color:#6b7280">Plans start from ₦7,500/month. Cancel anytime. If you have any questions, reply to this email.</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send expiry reminder:", err);
+  }
+}
+
 export async function sendNewSignupNotification({
   storeName, ownerName, ownerEmail, businessType, trialEndsAt,
 }: { storeName: string; ownerName: string; ownerEmail: string; businessType: string | null; trialEndsAt: Date }) {

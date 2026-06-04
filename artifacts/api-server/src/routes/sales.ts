@@ -6,10 +6,23 @@ import { sendSms, buildSaleReceiptSms } from "../lib/sms";
 
 const router = Router();
 
-function generateReceiptNumber(): string {
-  const ts = Date.now().toString(36).toUpperCase();
-  const rnd = Math.floor(Math.random() * 9999).toString().padStart(4, "0");
-  return `RCP-${ts}-${rnd}`;
+async function generateReceiptNumber(storeId: number): Promise<string> {
+  const result = await db.execute(sql`
+    UPDATE stores SET receipt_counter = receipt_counter + 1
+    WHERE id = ${storeId}
+    RETURNING receipt_counter, receipt_prefix, name
+  `);
+  const row = result.rows?.[0] as { receipt_counter: number; receipt_prefix: string | null; name: string } | undefined;
+  if (!row) {
+    const ts = Date.now().toString(36).toUpperCase();
+    return `RCP-${ts}`;
+  }
+  const customPrefix = row.receipt_prefix?.toUpperCase().trim();
+  const autoPrefix = row.name.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, 3) || "RCP";
+  const prefix = customPrefix || autoPrefix;
+  const storeIdPad = String(storeId).padStart(3, "0");
+  const counterPad = String(row.receipt_counter).padStart(6, "0");
+  return `${prefix}${storeIdPad}-${counterPad}`;
 }
 
 async function formatSaleDetail(sale: typeof salesTable.$inferSelect) {
@@ -131,7 +144,7 @@ router.post("/", async (req, res) => {
 
   const effectiveDiscount = discount + voucherDeduction;
   const totalAmount = Math.max(0, subtotal - effectiveDiscount + tax);
-  const receiptNumber = generateReceiptNumber();
+  const receiptNumber = await generateReceiptNumber(storeId);
 
   const amountPaid = paymentMethod === "credit"
     ? String(rawAmountPaid !== undefined ? Number(rawAmountPaid) : 0)

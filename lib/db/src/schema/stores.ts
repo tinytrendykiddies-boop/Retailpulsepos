@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, boolean, integer } from "drizzle-orm/pg-core";
 
 export const storesTable = pgTable("stores", {
   id: serial("id").primaryKey(),
@@ -16,6 +16,8 @@ export const storesTable = pgTable("stores", {
   phone: text("phone"),
   logoUrl: text("logo_url"),
   receiptFooter: text("receipt_footer"),
+  receiptPrefix: text("receipt_prefix"),
+  receiptCounter: integer("receipt_counter").notNull().default(0),
   // Referral programme
   referralCode: text("referral_code").unique(),
   referredBy: text("referred_by"),

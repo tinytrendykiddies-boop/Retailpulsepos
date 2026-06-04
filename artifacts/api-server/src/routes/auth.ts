@@ -311,6 +311,7 @@ router.get("/me", requireAuth, async (req, res) => {
       phone: store.phone ?? null,
       logoUrl: store.logoUrl ?? null,
       receiptFooter: store.receiptFooter ?? null,
+      receiptPrefix: store.receiptPrefix ?? null,
       referralCode: store.referralCode ?? null,
     },
   });
@@ -321,14 +322,18 @@ router.patch("/store", requireAuth, async (req, res) => {
   if (req.user!.role !== "admin" && req.user!.role !== "superadmin") {
     return res.status(403).json({ error: "Admin only" });
   }
-  const { name, address, phone, logoUrl, receiptFooter } = req.body;
-  const updates: Partial<{ name: string; address: string; phone: string; logoUrl: string; receiptFooter: string }> = {};
+  const { name, address, phone, logoUrl, receiptFooter, receiptPrefix } = req.body;
+  const updates: Partial<{ name: string; address: string; phone: string; logoUrl: string; receiptFooter: string; receiptPrefix: string | null }> = {};
 
   if (name && typeof name === "string" && name.trim()) updates.name = name.trim();
   if (typeof address === "string") updates.address = address.trim();
   if (typeof phone === "string") updates.phone = phone.trim();
   if (typeof logoUrl === "string") updates.logoUrl = logoUrl;
   if (typeof receiptFooter === "string") updates.receiptFooter = receiptFooter.trim();
+  if (typeof receiptPrefix === "string") {
+    const cleaned = receiptPrefix.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6);
+    updates.receiptPrefix = cleaned || null;
+  }
 
   if (Object.keys(updates).length === 0) {
     return res.status(400).json({ error: "Nothing to update" });
@@ -346,6 +351,7 @@ router.patch("/store", requireAuth, async (req, res) => {
     phone: updated.phone ?? null,
     logoUrl: updated.logoUrl ?? null,
     receiptFooter: updated.receiptFooter ?? null,
+    receiptPrefix: updated.receiptPrefix ?? null,
   });
 });
 

@@ -96,6 +96,7 @@ export default function Settings() {
   const [storeAddress, setStoreAddress] = useState(store?.address ?? "");
   const [storePhone, setStorePhone] = useState(store?.phone ?? "");
   const [receiptFooter, setReceiptFooter] = useState(store?.receiptFooter ?? "");
+  const [receiptPrefix, setReceiptPrefix] = useState(store?.receiptPrefix ?? "");
   const [brandingLoading, setBrandingLoading] = useState(false);
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -192,7 +193,7 @@ export default function Settings() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: storeName, address: storeAddress, phone: storePhone, receiptFooter }),
+        body: JSON.stringify({ name: storeName, address: storeAddress, phone: storePhone, receiptFooter, receiptPrefix }),
       });
       const data = await res.json();
       if (!res.ok) { toast({ title: "Error", description: data.error, variant: "destructive" }); return; }
@@ -430,15 +431,29 @@ export default function Settings() {
               />
             </div>
 
-            {/* Receipt footer */}
-            <div className="space-y-1.5">
-              <Label>Receipt Footer Message</Label>
-              <Input
-                value={receiptFooter}
-                onChange={e => setReceiptFooter(e.target.value)}
-                placeholder="Thank you for shopping with us!"
-              />
-              <p className="text-xs text-muted-foreground">Shown at the bottom of every printed receipt</p>
+            {/* Receipt number prefix */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Receipt Number Prefix</Label>
+                <Input
+                  value={receiptPrefix}
+                  onChange={e => setReceiptPrefix(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6))}
+                  placeholder="e.g. GLD, ABK, MRT"
+                  maxLength={6}
+                />
+                <p className="text-xs text-muted-foreground">
+                  2–6 letters. Receipts will look like <span className="font-mono font-medium">{receiptPrefix || "GLD"}001-000001</span>
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Receipt Footer Message</Label>
+                <Input
+                  value={receiptFooter}
+                  onChange={e => setReceiptFooter(e.target.value)}
+                  placeholder="Thank you for shopping with us!"
+                />
+                <p className="text-xs text-muted-foreground">Shown at the bottom of every printed receipt</p>
+              </div>
             </div>
 
             <div className="flex justify-end pt-2">
