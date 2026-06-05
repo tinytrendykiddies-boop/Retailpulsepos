@@ -138,14 +138,14 @@ export default function NewSale() {
   const [quickAdding, setQuickAdding] = useState(false);
 
   const handleQuickAddCustomer = async () => {
-    if (!quickName.trim()) return;
+    if (!quickName.trim() || !quickPhone.trim()) return;
     setQuickAdding(true);
     try {
       const res = await fetch(`${BASE}/api/customers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: quickName.trim(), phone: quickPhone.trim() || undefined }),
+        body: JSON.stringify({ name: quickName.trim(), phone: quickPhone.trim() }),
       });
       const data = await res.json();
       if (!res.ok) return;
@@ -553,13 +553,13 @@ export default function NewSale() {
                       />
                       <Input
                         className="h-7 text-xs"
-                        placeholder="Phone (optional)"
+                        placeholder="Phone * e.g. 2348012345678"
                         value={quickPhone}
                         onChange={e => setQuickPhone(e.target.value)}
                         onKeyDown={e => e.key === "Enter" && handleQuickAddCustomer()}
                       />
                       <div className="flex gap-1.5">
-                        <Button size="sm" className="h-7 text-xs flex-1" onClick={handleQuickAddCustomer} disabled={quickAdding || !quickName.trim()}>
+                        <Button size="sm" className="h-7 text-xs flex-1" onClick={handleQuickAddCustomer} disabled={quickAdding || !quickName.trim() || !quickPhone.trim()}>
                           {quickAdding ? <Loader2 className="w-3 h-3 animate-spin" /> : "Add & Select"}
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setShowQuickAdd(false); setQuickName(""); setQuickPhone(""); }}>
@@ -608,13 +608,13 @@ export default function NewSale() {
                       />
                       <Input
                         className="h-7 text-xs"
-                        placeholder="Phone (optional)"
+                        placeholder="Phone * e.g. 2348012345678"
                         value={quickPhone}
                         onChange={e => setQuickPhone(e.target.value)}
                         onKeyDown={e => e.key === "Enter" && handleQuickAddCustomer()}
                       />
                       <div className="flex gap-1.5">
-                        <Button size="sm" className="h-7 text-xs flex-1" onClick={handleQuickAddCustomer} disabled={quickAdding || !quickName.trim()}>
+                        <Button size="sm" className="h-7 text-xs flex-1" onClick={handleQuickAddCustomer} disabled={quickAdding || !quickName.trim() || !quickPhone.trim()}>
                           {quickAdding ? <Loader2 className="w-3 h-3 animate-spin" /> : "Add & Select"}
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setShowQuickAdd(false); setQuickName(""); setQuickPhone(""); }}>
