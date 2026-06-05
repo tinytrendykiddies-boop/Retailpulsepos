@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   ShoppingBag, Receipt, TrendingUp, Users, BarChart3,
-  RefreshCcw, ArrowRight, Heart, Package,
+  RefreshCcw, ArrowRight, Package,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -34,7 +34,7 @@ export default function FashionDashboard() {
   const isManager = user?.role === "manager" || isOwner;
 
   const [stats, setStats] = useState({ todayRevenue: 0, todayTx: 0, monthRevenue: 0, totalProducts: 0, totalCustomers: 0, returnsThisMonth: 0 });
-  const [topItems, setTopItems] = useState<any[]>([]);
+  const [bestSellers, setBestSellers] = useState<{ productId: number; productName: string; totalSold: number; totalRevenue: number }[]>([]);
   const [recentSales, setRecentSales] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -43,16 +43,18 @@ export default function FashionDashboard() {
       try {
         const today = new Date().toISOString().split("T")[0];
         const now = new Date();
-        const [salesRes, productsRes, customersRes, returnsRes] = await Promise.allSettled([
+        const [salesRes, productsRes, customersRes, returnsRes, bestRes] = await Promise.allSettled([
           fetch(`${BASE}/api/sales`, { credentials: "include" }),
           fetch(`${BASE}/api/products`, { credentials: "include" }),
           fetch(`${BASE}/api/customers`, { credentials: "include" }),
           fetch(`${BASE}/api/returns`, { credentials: "include" }),
+          fetch(`${BASE}/api/dashboard/top-products`, { credentials: "include" }),
         ]);
         const sales = salesRes.status === "fulfilled" && salesRes.value.ok ? await salesRes.value.json() : [];
         const products = productsRes.status === "fulfilled" && productsRes.value.ok ? await productsRes.value.json() : [];
         const customers = customersRes.status === "fulfilled" && customersRes.value.ok ? await customersRes.value.json() : [];
         const returns = returnsRes.status === "fulfilled" && returnsRes.value.ok ? await returnsRes.value.json() : [];
+        const best = bestRes.status === "fulfilled" && bestRes.value.ok ? await bestRes.value.json() : [];
         const todaySales = sales.filter((s: any) => new Date(s.createdAt).toISOString().startsWith(today));
         const monthSales = sales.filter((s: any) => {
           const d = new Date(s.createdAt);
@@ -70,7 +72,7 @@ export default function FashionDashboard() {
           totalCustomers: (customers as any[]).length,
           returnsThisMonth: monthReturns.length,
         });
-        setTopItems((products as any[]).filter((p: any) => p.isActive && p.stock > 0).slice(0, 5));
+        setBestSellers((best as any[]).slice(0, 5));
         setRecentSales(sales.slice(0, 5));
       } finally { setLoading(false); }
     };
@@ -126,30 +128,30 @@ export default function FashionDashboard() {
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
-        {/* Catalogue highlights */}
+        {/* Best Sellers */}
         <div className="bg-card border border-border rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold flex items-center gap-2"><Heart className="w-4 h-4 text-purple-500" />Catalogue ({stats.totalProducts})</h3>
-            <Link href="/inventory"><span className="text-xs text-primary hover:underline cursor-pointer">Manage →</span></Link>
+            <h3 className="font-semibold flex items-center gap-2"><TrendingUp className="w-4 h-4 text-purple-500" />Best Sellers</h3>
+            <Link href="/sales"><span className="text-xs text-primary hover:underline cursor-pointer">All sales →</span></Link>
           </div>
-          {topItems.length === 0 ? (
+          {bestSellers.length === 0 ? (
             <div className="text-center py-6">
               <Package className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">No styles added yet</p>
-              <Link href="/inventory?add=1"><Button size="sm" className="mt-3 bg-purple-600 hover:bg-purple-700">Add First Style</Button></Link>
+              <p className="text-sm text-muted-foreground">No sales recorded yet</p>
+              <Link href="/sales/new"><Button size="sm" className="mt-3 bg-purple-600 hover:bg-purple-700">Record First Sale</Button></Link>
             </div>
           ) : (
             <div className="space-y-2">
-              {topItems.map((p: any) => (
-                <div key={p.id} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
-                  <div>
-                    <div className="text-sm font-medium">{p.name}</div>
-                    <div className="text-xs text-muted-foreground">{p.sku || "—"}</div>
+              {bestSellers.map((p, i) => (
+                <div key={p.productId} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium truncate">{p.productName}</div>
+                      <div className="text-xs text-muted-foreground">{p.totalSold} unit{p.totalSold === 1 ? "" : "s"} sold</div>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-medium">{formatCurrency(Number(p.price))}</div>
-                    <div className={`text-xs ${p.stock <= p.reorderLevel && p.reorderLevel > 0 ? "text-amber-600" : "text-muted-foreground"}`}>{p.stock} in stock</div>
-                  </div>
+                  <div className="text-sm font-semibold text-right shrink-0">{formatCurrency(p.totalRevenue)}</div>
                 </div>
               ))}
             </div>
