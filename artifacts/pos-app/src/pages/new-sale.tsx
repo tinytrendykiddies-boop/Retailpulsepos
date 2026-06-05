@@ -9,9 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket, UserPlus } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket, UserPlus, Printer } from "lucide-react";
 import { Link } from "wouter";
 import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
+import { useAuth } from "@/context/auth";
+import { format } from "date-fns";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -96,6 +98,7 @@ function BarcodeScannerDialog({ onScan, onClose }: { onScan: (barcode: string) =
 export default function NewSale() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const { store } = useAuth();
   const { data: products, isLoading: loadingProducts } = useListProducts();
   const { data: staff } = useListStaff();
 
@@ -116,7 +119,12 @@ export default function NewSale() {
   const [discount, setDiscount] = useState(0);
   const [tax, setTax] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [completed, setCompleted] = useState<{ receiptNumber: string; total: number; isCredit: boolean; balance: number } | null>(null);
+  const [completed, setCompleted] = useState<{
+    receiptNumber: string; total: number; isCredit: boolean; balance: number;
+    paymentMethod: string; discount: number; tax: number;
+    createdAt: string; staffName?: string;
+    items: { productName: string; quantity: number; unitPrice: number; total: number }[];
+  } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [barcodeNotFound, setBarcodeNotFound] = useState("");
   const [voucherCode, setVoucherCode] = useState("");
@@ -232,7 +240,19 @@ export default function NewSale() {
       if (!res.ok) return;
       queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
       playPaymentSuccess();
-      setCompleted({ receiptNumber: sale.receiptNumber, total: sale.totalAmount, isCredit, balance: sale.balance ?? 0 });
+      const selectedStaff = staff?.find(s => String(s.id) === staffId);
+      setCompleted({
+        receiptNumber: sale.receiptNumber,
+        total: sale.totalAmount,
+        isCredit,
+        balance: sale.balance ?? 0,
+        paymentMethod,
+        discount,
+        tax,
+        createdAt: sale.createdAt ?? new Date().toISOString(),
+        staffName: selectedStaff?.name,
+        items: cart.map(i => ({ productName: i.productName, quantity: i.quantity, unitPrice: i.unitPrice, total: i.quantity * i.unitPrice })),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -262,17 +282,88 @@ export default function NewSale() {
     );
   }
 
+  const printReceipt = (sale: NonNullable<typeof completed>) => {
+    const storeName = store?.name ?? "RetailPulse";
+    const address = store?.address ?? "";
+    const phone = store?.phone ?? "";
+    const footer = store?.receiptFooter ?? "Thank you for your patronage!";
+    const logoUrl = store?.logoUrl ? `${window.location.origin}${BASE}/api/storage${store.logoUrl}` : "";
+    const w = window.open("", "_blank", "width=420,height=700");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html>
+<html><head>
+  <meta charset="utf-8" />
+  <title>Receipt ${sale.receiptNumber}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Courier New', monospace; font-size: 13px; background: #fff; color: #000; max-width: 320px; margin: 0 auto; padding: 24px 16px; }
+    .center { text-align: center; }
+    .logo { max-width: 80px; max-height: 80px; object-fit: contain; margin: 0 auto 8px; display: block; }
+    .store-name { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 2px; }
+    .store-detail { font-size: 11px; color: #555; margin-bottom: 2px; }
+    .receipt-no { font-size: 11px; color: #666; margin-bottom: 4px; }
+    .date { font-size: 11px; color: #555; }
+    .divider { border: none; border-top: 1px dashed #999; margin: 10px 0; }
+    .item { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .item-name { flex: 1; padding-right: 8px; }
+    .summary-row { display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 12px; }
+    .total-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 15px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #000; }
+    .payment { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #444; }
+    .footer { text-align: center; margin-top: 16px; font-size: 11px; color: #777; }
+    @media print { .no-print { display: none !important; } * { -webkit-print-color-adjust: exact; } }
+  </style>
+</head><body>
+  <div class="center">
+    ${logoUrl ? `<img src="${logoUrl}" class="logo" alt="logo" crossorigin="anonymous" />` : ""}
+    <div class="store-name">${storeName.toUpperCase()}</div>
+    ${address ? `<div class="store-detail">${address.replace(/\n/g, ", ")}</div>` : ""}
+    ${phone ? `<div class="store-detail">Tel: ${phone}</div>` : ""}
+    <div class="receipt-no" style="margin-top:6px;">Receipt #${sale.receiptNumber}</div>
+    <div class="date">${format(new Date(sale.createdAt), "MMM d, yyyy  h:mm a")}</div>
+    ${sale.staffName ? `<div class="date">Served by: ${sale.staffName}</div>` : ""}
+  </div>
+  <hr class="divider" />
+  <div>
+    ${sale.items.map(item => `
+      <div class="item">
+        <span class="item-name">${item.productName} x${item.quantity}</span>
+        <span>&#x20A6;${Number(item.total).toFixed(2)}</span>
+      </div>`).join("")}
+  </div>
+  <hr class="divider" />
+  <div>
+    ${sale.discount > 0 ? `<div class="summary-row"><span>Discount</span><span>-&#x20A6;${sale.discount.toFixed(2)}</span></div>` : ""}
+    ${sale.tax > 0 ? `<div class="summary-row"><span>Tax</span><span>+&#x20A6;${sale.tax.toFixed(2)}</span></div>` : ""}
+    <div class="total-row"><span>TOTAL</span><span>&#x20A6;${Number(sale.total).toFixed(2)}</span></div>
+  </div>
+  <div class="payment"><span>Payment</span><span style="text-transform:capitalize;">${sale.paymentMethod}</span></div>
+  ${sale.balance > 0 ? `<div class="payment"><span>Balance Due</span><span>&#x20A6;${sale.balance.toFixed(2)}</span></div>` : ""}
+  <hr class="divider" />
+  <div class="footer">${footer}<br />Powered by RetailPulse</div>
+  <div class="no-print" style="text-align:center;margin-top:16px;">
+    <button onclick="window.print();window.close();" style="padding:8px 20px;background:#000;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;">🖨 Print Receipt</button>
+  </div>
+</body></html>`);
+    w.document.close();
+    setTimeout(() => w.print(), 500);
+  };
+
   if (completed) {
     return (
       <div className="flex items-center justify-center h-full">
         <Card className="w-full max-w-md text-center">
           <CardHeader>
-            <CardTitle className="text-2xl text-primary">Sale Complete</CardTitle>
+            <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-2">
+              <svg className="w-7 h-7 text-green-600" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+            </div>
+            <CardTitle className="text-2xl text-primary">Sale Complete!</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-muted-foreground">Receipt Number</p>
-            <p className="text-2xl font-mono font-bold">{completed.receiptNumber}</p>
-            <p className="text-3xl font-bold">₦{completed.total.toFixed(2)}</p>
+            <div>
+              <p className="text-sm text-muted-foreground">Receipt Number</p>
+              <p className="text-xl font-mono font-bold">{completed.receiptNumber}</p>
+            </div>
+            <p className="text-3xl font-bold">₦{Number(completed.total).toFixed(2)}</p>
             {completed.isCredit && completed.balance > 0 && (
               <div className="bg-orange-50 border border-orange-200 rounded-md p-3 text-sm">
                 <p className="font-semibold text-orange-700">Credit Sale</p>
@@ -280,8 +371,15 @@ export default function NewSale() {
               </div>
             )}
             <Separator />
+            <Button
+              className="w-full h-12 text-base gap-2"
+              variant="default"
+              onClick={() => printReceipt(completed)}
+            >
+              <Printer className="w-5 h-5" /> Print Receipt
+            </Button>
             <div className="flex gap-3">
-              <Button className="flex-1" onClick={() => { setCart([]); setCompleted(null); setCustomerId(""); setDepositPaid(""); setPaymentMethod("cash"); setAppliedVoucher(null); setVoucherCode(""); setVoucherError(""); }}>New Sale</Button>
+              <Button className="flex-1" variant="outline" onClick={() => { setCart([]); setCompleted(null); setCustomerId(""); setDepositPaid(""); setPaymentMethod("cash"); setAppliedVoucher(null); setVoucherCode(""); setVoucherError(""); }}>New Sale</Button>
               <Button variant="outline" className="flex-1" onClick={() => setLocation("/sales")}>View Sales</Button>
             </div>
           </CardContent>
