@@ -65,9 +65,9 @@ export default function FashionDashboard() {
           return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
         });
         setStats({
-          todayRevenue: todaySales.reduce((s: number, x: any) => s + Number(x.total || 0), 0),
+          todayRevenue: todaySales.reduce((s: number, x: any) => s + Number(x.totalAmount ?? x.total ?? 0), 0),
           todayTx: todaySales.length,
-          monthRevenue: monthSales.reduce((s: number, x: any) => s + Number(x.total || 0), 0),
+          monthRevenue: monthSales.reduce((s: number, x: any) => s + Number(x.totalAmount ?? x.total ?? 0), 0),
           totalProducts: (products as any[]).filter((p: any) => p.isActive).length,
           totalCustomers: (customers as any[]).length,
           returnsThisMonth: monthReturns.length,
