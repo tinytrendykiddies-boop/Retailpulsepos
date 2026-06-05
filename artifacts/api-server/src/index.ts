@@ -1,8 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { db, storesTable, usersTable } from "@workspace/db";
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { sendSubscriptionExpiryReminder } from "./lib/email";
+import { db, storesTable, usersTable, salesTable, saleItemsTable, productsTable, expensesTable } from "@workspace/db";
+import { and, eq, gte, inArray, lte, sql, sum, count } from "drizzle-orm";
+import { sendSubscriptionExpiryReminder, sendDailySummaryEmail } from "./lib/email";
 
 async function runMigrations() {
   // Add sender_name column to sms_credits if it doesn't exist yet
@@ -88,6 +88,104 @@ async function checkSubscriptionExpiry() {
   }
 }
 
+async function runDailySummary() {
+  try {
+    // "Yesterday" in WAT (UTC+1): yesterday 00:00–23:59 WAT = yesterday 23:00–today 22:59 UTC
+    const nowUTC = new Date();
+    const WAT_OFFSET = 60 * 60 * 1000; // +1h
+    const nowWAT = new Date(nowUTC.getTime() + WAT_OFFSET);
+    const ydayWAT = new Date(Date.UTC(nowWAT.getUTCFullYear(), nowWAT.getUTCMonth(), nowWAT.getUTCDate() - 1));
+    const ydayStart = new Date(ydayWAT.getTime() - WAT_OFFSET);       // 00:00 WAT in UTC
+    const ydayEnd   = new Date(ydayStart.getTime() + 86400000 - 1);   // 23:59:59.999 WAT in UTC
+    const prevStart = new Date(ydayStart.getTime() - 86400000);
+    const prevEnd   = new Date(ydayEnd.getTime()   - 86400000);
+
+    const dateLabel = ydayWAT.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    // Only active/trial stores, skip demo
+    const stores = await db.select().from(storesTable).where(
+      and(eq(storesTable.isActive, true))
+    );
+
+    for (const store of stores) {
+      if (store.email === "demo@retailpulsepos.com") continue;
+      if (store.subscriptionStatus !== "active" && store.subscriptionStatus !== "trial") continue;
+
+      const [admin] = await db.select().from(usersTable).where(
+        and(eq(usersTable.storeId, store.id), eq(usersTable.role, "admin"))
+      );
+      if (!admin) continue;
+
+      // Yesterday revenue + sales count
+      const [ydaySales] = await db.select({
+        revenue: sum(salesTable.totalAmount),
+        salesCount: count(salesTable.id),
+      }).from(salesTable).where(
+        and(eq(salesTable.storeId, store.id), gte(salesTable.createdAt, ydayStart), lte(salesTable.createdAt, ydayEnd))
+      );
+
+      // Previous day revenue (for % change)
+      const [prevSales] = await db.select({ revenue: sum(salesTable.totalAmount) })
+        .from(salesTable).where(
+          and(eq(salesTable.storeId, store.id), gte(salesTable.createdAt, prevStart), lte(salesTable.createdAt, prevEnd))
+        );
+
+      // Yesterday expenses
+      const [ydayExp] = await db.select({ total: sum(expensesTable.amount) })
+        .from(expensesTable).where(
+          and(eq(expensesTable.storeId, store.id), gte(expensesTable.date, ydayStart), lte(expensesTable.date, ydayEnd))
+        );
+
+      // Top 3 products by revenue yesterday (via sale items)
+      const topRaw = await db.select({
+        productId: saleItemsTable.productId,
+        qty: sum(saleItemsTable.quantity),
+        revenue: sum(saleItemsTable.total),
+      }).from(saleItemsTable)
+        .innerJoin(salesTable, and(
+          eq(saleItemsTable.saleId, salesTable.id),
+          eq(salesTable.storeId, store.id),
+          gte(salesTable.createdAt, ydayStart),
+          lte(salesTable.createdAt, ydayEnd)
+        ))
+        .groupBy(saleItemsTable.productId)
+        .orderBy(sql`sum(${saleItemsTable.total}) DESC`)
+        .limit(3);
+
+      // Resolve product names
+      const topProducts = await Promise.all(topRaw.map(async r => {
+        const [prod] = await db.select({ name: productsTable.name }).from(productsTable).where(eq(productsTable.id, r.productId));
+        return { name: prod?.name ?? "Unknown", qty: Number(r.qty ?? 0), revenue: Number(r.revenue ?? 0) };
+      }));
+
+      const revenue    = Number(ydaySales?.revenue    ?? 0);
+      const salesCount = Number(ydaySales?.salesCount ?? 0);
+      const prevRev    = Number(prevSales?.revenue    ?? 0);
+      const expenses   = Number(ydayExp?.total        ?? 0);
+
+      await sendDailySummaryEmail({
+        name: admin.name, email: admin.email, storeName: store.name,
+        date: dateLabel, revenue, salesCount, prevRevenue: prevRev,
+        expenses, topProducts,
+      });
+      logger.info({ storeId: store.id, revenue, salesCount }, "Sent daily summary email");
+    }
+  } catch (err) {
+    logger.error({ err }, "Failed to run daily summary");
+  }
+}
+
+function msUntilNext7AMWAT(): number {
+  const WAT_OFFSET = 60 * 60 * 1000;
+  const nowUTC = new Date();
+  const nowWAT = new Date(nowUTC.getTime() + WAT_OFFSET);
+  const next7AM = new Date(Date.UTC(nowWAT.getUTCFullYear(), nowWAT.getUTCMonth(), nowWAT.getUTCDate(), 7, 0, 0));
+  if (next7AM.getTime() - WAT_OFFSET <= nowUTC.getTime()) {
+    next7AM.setUTCDate(next7AM.getUTCDate() + 1);
+  }
+  return next7AM.getTime() - WAT_OFFSET - nowUTC.getTime();
+}
+
 async function applyGrantedSubscriptions() {
   const raw = process.env.GRANT_ENTERPRISE_STORE_IDS;
   if (!raw) return;
@@ -128,4 +226,9 @@ app.listen(port, (err) => {
     checkSubscriptionExpiry();
     setInterval(checkSubscriptionExpiry, 24 * 60 * 60 * 1000);
   }, 2 * 60 * 1000);
+  // Daily summary at 7 AM WAT — schedule first run then repeat every 24h
+  setTimeout(() => {
+    runDailySummary();
+    setInterval(runDailySummary, 24 * 60 * 60 * 1000);
+  }, msUntilNext7AMWAT());
 });

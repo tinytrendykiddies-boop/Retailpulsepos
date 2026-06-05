@@ -286,6 +286,98 @@ export async function sendLowStockAlert({
   }
 }
 
+export async function sendDailySummaryEmail({
+  name, email, storeName, date,
+  revenue, salesCount, prevRevenue,
+  expenses, topProducts,
+}: {
+  name: string; email: string; storeName: string; date: string;
+  revenue: number; salesCount: number; prevRevenue: number;
+  expenses: number; topProducts: { name: string; qty: number; revenue: number }[];
+}) {
+  const t = getTransporter();
+  if (!t) return;
+
+  const net = revenue - expenses;
+  const pctChange = prevRevenue > 0 ? ((revenue - prevRevenue) / prevRevenue) * 100 : null;
+  const arrow = pctChange === null ? "" : pctChange >= 0 ? "▲" : "▼";
+  const changeColor = pctChange === null ? "#6b7280" : pctChange >= 0 ? "#059669" : "#dc2626";
+  const changeLabel = pctChange === null
+    ? "No sales yesterday"
+    : `${arrow} ${Math.abs(pctChange).toFixed(1)}% vs day before`;
+
+  const fmt = (n: number) => `₦${n.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const productRows = topProducts.length > 0
+    ? topProducts.map((p, i) => `
+        <div class="cred-row">
+          <span class="cred-label">${i + 1}. ${p.name}</span>
+          <span class="cred-val">${p.qty} sold · ${fmt(p.revenue)}</span>
+        </div>`).join("")
+    : `<div class="cred-row"><span class="cred-label" style="color:#9ca3af">No products sold yesterday</span></div>`;
+
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: email,
+      subject: `📊 ${storeName} — Daily Summary for ${date}`,
+      html: baseTemplate(`
+        <div class="header" style="background:linear-gradient(135deg,#1e1b4b,#312e81);padding:28px 40px">
+          <h1 style="color:#fff;margin:0;font-size:20px;font-weight:700">📊 Daily Business Summary</h1>
+          <p style="color:#a5b4fc;margin:6px 0 0;font-size:14px">${storeName} · ${date}</p>
+        </div>
+        <div class="body">
+          <p style="color:#6b7280;font-size:14px;margin:0 0 20px">Good morning ${name}! Here's how <strong>${storeName}</strong> performed yesterday.</p>
+
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px">
+            <tr>
+              <td style="width:50%;padding-right:8px;vertical-align:top">
+                <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:16px;text-align:center">
+                  <p style="margin:0;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Revenue</p>
+                  <p style="margin:6px 0 4px;font-size:22px;font-weight:800;color:#111827">${fmt(revenue)}</p>
+                  <p style="margin:0;font-size:11px;font-weight:600;color:${changeColor}">${changeLabel}</p>
+                </div>
+              </td>
+              <td style="width:50%;padding-left:8px;vertical-align:top">
+                <div style="background:#fefce8;border:1px solid #fde68a;border-radius:10px;padding:16px;text-align:center">
+                  <p style="margin:0;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Sales</p>
+                  <p style="margin:6px 0 4px;font-size:22px;font-weight:800;color:#111827">${salesCount}</p>
+                  <p style="margin:0;font-size:11px;color:#6b7280">transaction${salesCount === 1 ? "" : "s"}</p>
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <p style="font-size:13px;font-weight:600;color:#111827;margin:0 0 8px">Top Products Yesterday</p>
+          <div class="cred" style="margin-bottom:20px">${productRows}</div>
+
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px">
+            <tr>
+              <td style="width:50%;padding-right:8px;vertical-align:top">
+                <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:14px;text-align:center">
+                  <p style="margin:0;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Expenses</p>
+                  <p style="margin:6px 0 0;font-size:18px;font-weight:700;color:#ea580c">${fmt(expenses)}</p>
+                </div>
+              </td>
+              <td style="width:50%;padding-left:8px;vertical-align:top">
+                <div style="background:${net >= 0 ? "#f0fdf4" : "#fef2f2"};border:1px solid ${net >= 0 ? "#bbf7d0" : "#fecaca"};border-radius:10px;padding:14px;text-align:center">
+                  <p style="margin:0;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Net Profit</p>
+                  <p style="margin:6px 0 0;font-size:18px;font-weight:700;color:${net >= 0 ? "#059669" : "#dc2626"}">${fmt(net)}</p>
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <a href="${APP_URL}/dashboard" class="btn" style="background:#312e81;width:100%;text-align:center;display:block;box-sizing:border-box">Open Dashboard →</a>
+          <p style="margin-top:16px;font-size:12px;color:#9ca3af;text-align:center">You're receiving this because daily summaries are enabled for ${storeName}.</p>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send daily summary:", err);
+  }
+}
+
 export async function sendSubscriptionExpiryReminder({
   name, email, storeName, plan, expiresAt, daysLeft, isTrialExpiry,
 }: {
