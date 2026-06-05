@@ -20,6 +20,7 @@ export interface AuthStore {
   phone?: string | null;
   logoUrl?: string | null;
   receiptFooter?: string | null;
+  receiptPrefix?: string | null;
   referralCode?: string | null;
 }
 

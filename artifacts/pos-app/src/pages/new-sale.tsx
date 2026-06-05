@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket, UserPlus } from "lucide-react";
 import { Link } from "wouter";
 import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
 
@@ -123,6 +123,33 @@ export default function NewSale() {
   const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; balance: number } | null>(null);
   const [voucherError, setVoucherError] = useState("");
   const [validatingVoucher, setValidatingVoucher] = useState(false);
+
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickAdding, setQuickAdding] = useState(false);
+
+  const handleQuickAddCustomer = async () => {
+    if (!quickName.trim()) return;
+    setQuickAdding(true);
+    try {
+      const res = await fetch(`${BASE}/api/customers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: quickName.trim(), phone: quickPhone.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) return;
+      await queryClient.invalidateQueries({ queryKey: ["customers"] });
+      setCustomerId(String(data.id));
+      setQuickName("");
+      setQuickPhone("");
+      setShowQuickAdd(false);
+    } finally {
+      setQuickAdding(false);
+    }
+  };
 
   const filteredProducts = products?.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase())
@@ -403,10 +430,46 @@ export default function NewSale() {
               </div>
 
               {isCredit && (
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <UserCheck className="w-3 h-3" /> Customer <span className="text-destructive">*</span>
-                  </label>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                      <UserCheck className="w-3 h-3" /> Customer <span className="text-destructive">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickAdd(v => !v)}
+                      className="flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+                    >
+                      <UserPlus className="w-3 h-3" /> New
+                    </button>
+                  </div>
+                  {showQuickAdd && (
+                    <div className="bg-muted/50 border border-border rounded-lg p-2.5 space-y-2">
+                      <Input
+                        className="h-7 text-xs"
+                        placeholder="Customer name *"
+                        value={quickName}
+                        onChange={e => setQuickName(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleQuickAddCustomer()}
+                        autoFocus
+                      />
+                      <Input
+                        className="h-7 text-xs"
+                        placeholder="Phone (optional)"
+                        value={quickPhone}
+                        onChange={e => setQuickPhone(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleQuickAddCustomer()}
+                      />
+                      <div className="flex gap-1.5">
+                        <Button size="sm" className="h-7 text-xs flex-1" onClick={handleQuickAddCustomer} disabled={quickAdding || !quickName.trim()}>
+                          {quickAdding ? <Loader2 className="w-3 h-3 animate-spin" /> : "Add & Select"}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setShowQuickAdd(false); setQuickName(""); setQuickPhone(""); }}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <Select value={customerId} onValueChange={setCustomerId}>
                     <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select customer" /></SelectTrigger>
                     <SelectContent>
@@ -424,8 +487,44 @@ export default function NewSale() {
               )}
 
               {!isCredit && (
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground">Customer (optional)</label>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-muted-foreground">Customer (optional)</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickAdd(v => !v)}
+                      className="flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+                    >
+                      <UserPlus className="w-3 h-3" /> New
+                    </button>
+                  </div>
+                  {showQuickAdd && (
+                    <div className="bg-muted/50 border border-border rounded-lg p-2.5 space-y-2">
+                      <Input
+                        className="h-7 text-xs"
+                        placeholder="Customer name *"
+                        value={quickName}
+                        onChange={e => setQuickName(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleQuickAddCustomer()}
+                        autoFocus
+                      />
+                      <Input
+                        className="h-7 text-xs"
+                        placeholder="Phone (optional)"
+                        value={quickPhone}
+                        onChange={e => setQuickPhone(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && handleQuickAddCustomer()}
+                      />
+                      <div className="flex gap-1.5">
+                        <Button size="sm" className="h-7 text-xs flex-1" onClick={handleQuickAddCustomer} disabled={quickAdding || !quickName.trim()}>
+                          {quickAdding ? <Loader2 className="w-3 h-3 animate-spin" /> : "Add & Select"}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setShowQuickAdd(false); setQuickName(""); setQuickPhone(""); }}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <Select value={customerId} onValueChange={setCustomerId}>
                     <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="None" /></SelectTrigger>
                     <SelectContent>
