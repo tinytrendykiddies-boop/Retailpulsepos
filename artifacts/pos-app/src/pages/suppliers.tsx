@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useForm } from "react-hook-form";
+import { useForm, UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Loader2, Plus, Edit, Trash2 } from "lucide-react";
@@ -19,6 +19,39 @@ const schema = z.object({
   phone: z.string().optional(),
   address: z.string().optional(),
 });
+
+type FormValues = z.infer<typeof schema>;
+
+function SupplierForm({ form, onSubmit, isPending }: {
+  form: UseFormReturn<FormValues>;
+  onSubmit: (data: FormValues) => void;
+  isPending: boolean;
+}) {
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="name" render={({ field }) => (
+            <FormItem><FormLabel>Company Name</FormLabel><FormControl><Input autoFocus {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="contactName" render={({ field }) => (
+            <FormItem><FormLabel>Contact Person</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="email" render={({ field }) => (
+            <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="phone" render={({ field }) => (
+            <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="address" render={({ field }) => (
+          <FormItem><FormLabel>Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <Button type="submit" className="w-full" disabled={isPending}>Save</Button>
+      </form>
+    </Form>
+  );
+}
 
 export default function Suppliers() {
   const queryClient = useQueryClient();
@@ -34,12 +67,12 @@ export default function Suppliers() {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
   }, []);
 
-  const form = useForm<z.infer<typeof schema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: "", contactName: "", email: "", phone: "", address: "" },
   });
 
-  const onSubmit = (data: z.infer<typeof schema>) => {
+  const onSubmit = (data: FormValues) => {
     if (editingId) {
       updateSupplier.mutate({ id: editingId, data }, {
         onSuccess: () => {
@@ -70,30 +103,7 @@ export default function Suppliers() {
     }
   };
 
-  const SupplierForm = () => (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="name" render={({ field }) => (
-            <FormItem><FormLabel>Company Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="contactName" render={({ field }) => (
-            <FormItem><FormLabel>Contact Person</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="email" render={({ field }) => (
-            <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="phone" render={({ field }) => (
-            <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-        </div>
-        <FormField control={form.control} name="address" render={({ field }) => (
-          <FormItem><FormLabel>Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <Button type="submit" className="w-full" disabled={createSupplier.isPending || updateSupplier.isPending}>Save</Button>
-      </form>
-    </Form>
-  );
+  const isPending = createSupplier.isPending || updateSupplier.isPending;
 
   return (
     <div className="space-y-6">
@@ -108,7 +118,7 @@ export default function Suppliers() {
           </DialogTrigger>
           <DialogContent>
             <DialogHeader><DialogTitle>Add Supplier</DialogTitle></DialogHeader>
-            <SupplierForm />
+            <SupplierForm form={form} onSubmit={onSubmit} isPending={isPending} />
           </DialogContent>
         </Dialog>
       </div>
@@ -116,7 +126,7 @@ export default function Suppliers() {
       <Dialog open={editingId !== null} onOpenChange={(o) => !o && setEditingId(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Edit Supplier</DialogTitle></DialogHeader>
-          <SupplierForm />
+          <SupplierForm form={form} onSubmit={onSubmit} isPending={isPending} />
         </DialogContent>
       </Dialog>
 
