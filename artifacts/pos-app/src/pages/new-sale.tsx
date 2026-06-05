@@ -348,15 +348,15 @@ export default function NewSale() {
                 {cart.map(item => (
                   <div key={item.productId} className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">₦{item.unitPrice.toFixed(2)} each</p>
+                      <p className="text-base font-medium truncate">{item.productName}</p>
+                      <p className="text-sm text-muted-foreground">₦{item.unitPrice.toFixed(2)} each</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity - 1)}><Minus className="w-3 h-3" /></Button>
-                      <span className="w-7 text-center text-sm font-medium">{item.quantity}</span>
+                      <span className="w-7 text-center text-base font-medium">{item.quantity}</span>
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity + 1)}><Plus className="w-3 h-3" /></Button>
                     </div>
-                    <p className="w-16 text-right text-sm font-semibold">₦{(item.quantity * item.unitPrice).toFixed(2)}</p>
+                    <p className="w-20 text-right text-base font-semibold">₦{(item.quantity * item.unitPrice).toFixed(2)}</p>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => updateQty(item.productId, 0)}><Trash2 className="w-3 h-3" /></Button>
                   </div>
                 ))}
@@ -368,12 +368,12 @@ export default function NewSale() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Discount (₦)</label>
-                  <Input type="number" min="0" step="0.01" value={discount} onChange={e => setDiscount(Number(e.target.value))} className="h-8 text-sm" />
+                  <label className="text-sm font-medium text-muted-foreground">Discount (₦)</label>
+                  <Input type="number" min="0" step="0.01" value={discount || ""} placeholder="0.00" onChange={e => setDiscount(Number(e.target.value))} className="h-9 text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Tax (₦)</label>
-                  <Input type="number" min="0" step="0.01" value={tax} onChange={e => setTax(Number(e.target.value))} className="h-8 text-sm" />
+                  <label className="text-sm font-medium text-muted-foreground">Tax (₦)</label>
+                  <Input type="number" min="0" step="0.01" value={tax || ""} placeholder="0.00" onChange={e => setTax(Number(e.target.value))} className="h-9 text-sm" />
                 </div>
               </div>
 
@@ -406,20 +406,20 @@ export default function NewSale() {
               </div>
             </div>
 
-            <div className="space-y-1 text-sm">
+            <div className="space-y-1 text-base">
               <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>₦{subtotal.toFixed(2)}</span></div>
               {discount > 0 && <div className="flex justify-between text-muted-foreground"><span>Discount</span><span>-₦{discount.toFixed(2)}</span></div>}
               {tax > 0 && <div className="flex justify-between text-muted-foreground"><span>Tax</span><span>+₦{tax.toFixed(2)}</span></div>}
               {voucherDeduction > 0 && <div className="flex justify-between text-emerald-600 font-medium"><span>Gift Voucher</span><span>-₦{voucherDeduction.toFixed(2)}</span></div>}
-              <div className="flex justify-between font-bold text-base border-t pt-1 mt-1"><span>Total</span><span>₦{total.toFixed(2)}</span></div>
+              <div className="flex justify-between font-bold text-lg border-t pt-1 mt-1"><span>Total</span><span>₦{total.toFixed(2)}</span></div>
               {isCredit && <div className="flex justify-between text-orange-600 font-medium"><span>Balance owed</span><span>₦{balance.toFixed(2)}</span></div>}
             </div>
 
             <div className="space-y-2">
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Payment Method</label>
+                <label className="text-sm font-medium text-muted-foreground">Payment Method</label>
                 <Select value={paymentMethod} onValueChange={v => { setPaymentMethod(v); setDepositPaid(""); }}>
-                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-10 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cash">Cash</SelectItem>
                     <SelectItem value="card">Card</SelectItem>
@@ -432,13 +432,13 @@ export default function NewSale() {
               {isCredit && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                       <UserCheck className="w-3 h-3" /> Customer <span className="text-destructive">*</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowQuickAdd(v => !v)}
-                      className="flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+                      className="flex items-center gap-1 text-sm text-primary hover:underline font-medium"
                     >
                       <UserPlus className="w-3 h-3" /> New
                     </button>
@@ -471,7 +471,7 @@ export default function NewSale() {
                     </div>
                   )}
                   <Select value={customerId} onValueChange={setCustomerId}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select customer" /></SelectTrigger>
+                    <SelectTrigger className="h-10 text-sm"><SelectValue placeholder="Select customer" /></SelectTrigger>
                     <SelectContent>
                       {customers?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
                     </SelectContent>
@@ -481,19 +481,19 @@ export default function NewSale() {
 
               {isCredit && (
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Deposit received now (₦)</label>
-                  <Input type="number" min="0" max={total} step="0.01" placeholder="0.00" value={depositPaid} onChange={e => setDepositPaid(e.target.value)} className="h-8 text-sm" />
+                  <label className="text-sm font-medium text-muted-foreground">Deposit received now (₦)</label>
+                  <Input type="number" min="0" max={total} step="0.01" placeholder="0.00" value={depositPaid} onChange={e => setDepositPaid(e.target.value)} className="h-10 text-sm" />
                 </div>
               )}
 
               {!isCredit && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-muted-foreground">Customer (optional)</label>
+                    <label className="text-sm font-medium text-muted-foreground">Customer (optional)</label>
                     <button
                       type="button"
                       onClick={() => setShowQuickAdd(v => !v)}
-                      className="flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+                      className="flex items-center gap-1 text-sm text-primary hover:underline font-medium"
                     >
                       <UserPlus className="w-3 h-3" /> New
                     </button>
@@ -526,7 +526,7 @@ export default function NewSale() {
                     </div>
                   )}
                   <Select value={customerId} onValueChange={setCustomerId}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="None" /></SelectTrigger>
+                    <SelectTrigger className="h-10 text-sm"><SelectValue placeholder="None" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">None</SelectItem>
                       {customers?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
@@ -536,9 +536,9 @@ export default function NewSale() {
               )}
 
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Cashier (optional)</label>
+                <label className="text-sm font-medium text-muted-foreground">Cashier (optional)</label>
                 <Select value={staffId} onValueChange={setStaffId}>
-                  <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select staff" /></SelectTrigger>
+                  <SelectTrigger className="h-10 text-sm"><SelectValue placeholder="Select staff" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">None</SelectItem>
                     {staff?.filter(s => s.isActive).map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
@@ -548,7 +548,7 @@ export default function NewSale() {
             </div>
 
             <Button
-              className="w-full"
+              className="w-full h-12 text-base"
               onClick={handleSubmit}
               disabled={cart.length === 0 || submitting || (isCredit && !customerId)}
             >
@@ -556,7 +556,7 @@ export default function NewSale() {
               {isCredit ? `Record Credit Sale — ₦${total.toFixed(2)}` : `Complete Sale — ₦${total.toFixed(2)}`}
             </Button>
             {isCredit && !customerId && (
-              <p className="text-xs text-center text-muted-foreground">Select a customer to record a credit sale</p>
+              <p className="text-sm text-center text-muted-foreground">Select a customer to record a credit sale</p>
             )}
           </CardContent>
         </Card>
