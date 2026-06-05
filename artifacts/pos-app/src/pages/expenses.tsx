@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "react-hook-form";
+import { useForm, UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Loader2, Plus, Edit, Trash2, Download, CreditCard } from "lucide-react";
@@ -24,6 +24,45 @@ const schema = z.object({
   description: z.string().optional(),
   date: z.string().min(1, "Date is required"),
 });
+
+type FormValues = z.infer<typeof schema>;
+
+function ExpenseForm({ form, onSubmit, isPending }: {
+  form: UseFormReturn<FormValues>;
+  onSubmit: (data: FormValues) => void;
+  isPending: boolean;
+}) {
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="title" render={({ field }) => (
+            <FormItem><FormLabel>Title</FormLabel><FormControl><Input autoFocus {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="amount" render={({ field }) => (
+            <FormItem><FormLabel>Amount (₦)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="category" render={({ field }) => (
+            <FormItem><FormLabel>Category</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl><SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger></FormControl>
+                <SelectContent>{EXPENSE_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="date" render={({ field }) => (
+            <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="description" render={({ field }) => (
+          <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <Button type="submit" className="w-full" disabled={isPending}>Save Expense</Button>
+      </form>
+    </Form>
+  );
+}
 
 export default function Expenses() {
   const queryClient = useQueryClient();
@@ -46,12 +85,12 @@ export default function Expenses() {
   const updateExpense = useUpdateExpense();
   const deleteExpense = useDeleteExpense();
 
-  const form = useForm<z.infer<typeof schema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { title: "", amount: 0, category: "", description: "", date: new Date().toISOString().split("T")[0] },
   });
 
-  const onSubmit = (data: z.infer<typeof schema>) => {
+  const onSubmit = (data: FormValues) => {
     if (editingId) {
       updateExpense.mutate({ id: editingId, data }, {
         onSuccess: () => {
@@ -98,36 +137,7 @@ export default function Expenses() {
     XLSX.writeFile(wb, `expenses_${date}.csv`, { bookType: "csv" });
   };
 
-  const ExpenseForm = () => (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <FormField control={form.control} name="title" render={({ field }) => (
-            <FormItem><FormLabel>Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="amount" render={({ field }) => (
-            <FormItem><FormLabel>Amount (₦)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="category" render={({ field }) => (
-            <FormItem><FormLabel>Category</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
-                <FormControl><SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger></FormControl>
-                <SelectContent>{EXPENSE_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )} />
-          <FormField control={form.control} name="date" render={({ field }) => (
-            <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-        </div>
-        <FormField control={form.control} name="description" render={({ field }) => (
-          <FormItem><FormLabel>Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-        )} />
-        <Button type="submit" className="w-full" disabled={createExpense.isPending || updateExpense.isPending}>Save Expense</Button>
-      </form>
-    </Form>
-  );
+  const isPending = createExpense.isPending || updateExpense.isPending;
 
   return (
     <div className="space-y-6">
@@ -148,13 +158,19 @@ export default function Expenses() {
                 <Plus className="w-4 h-4 mr-2" /> Add Expense
               </Button>
             </DialogTrigger>
-            <DialogContent><DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader><ExpenseForm /></DialogContent>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader>
+              <ExpenseForm form={form} onSubmit={onSubmit} isPending={isPending} />
+            </DialogContent>
           </Dialog>
         </div>
       </div>
 
       <Dialog open={editingId !== null} onOpenChange={(o) => !o && setEditingId(null)}>
-        <DialogContent><DialogHeader><DialogTitle>Edit Expense</DialogTitle></DialogHeader><ExpenseForm /></DialogContent>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Expense</DialogTitle></DialogHeader>
+          <ExpenseForm form={form} onSubmit={onSubmit} isPending={isPending} />
+        </DialogContent>
       </Dialog>
 
       <div className="flex items-center gap-4 flex-wrap">
