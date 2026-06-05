@@ -178,7 +178,7 @@ export default function FashionDashboard() {
                     <div className="text-sm font-medium">Sale #{s.id}</div>
                     <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}</div>
                   </div>
-                  <div className="text-sm font-semibold">{formatCurrency(Number(s.total))}</div>
+                  <div className="text-sm font-semibold">{formatCurrency(Number(s.totalAmount ?? s.total ?? 0))}</div>
                 </div>
               ))}
             </div>
