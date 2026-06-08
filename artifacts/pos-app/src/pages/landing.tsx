@@ -916,7 +916,7 @@ export default function Landing() {
           {/* Bottom bar */}
           <div className="py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
-              © 2026 RetailPulse Technologies Ltd. All rights reserved. RC 1234567. Made with ❤️ in Nigeria 🇳🇬
+              © 2026 RetailPulse Technologies Ltd. All rights reserved. RC 9583877. Made with ❤️ in Nigeria 🇳🇬
             </p>
             <div className="flex items-center gap-4">
               <span className="text-xs text-muted-foreground">Payments secured by</span>
