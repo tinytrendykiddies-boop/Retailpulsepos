@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, staffTable, salesTable, storesTable } from "@workspace/db";
+import { db, staffTable, salesTable, storesTable, usersTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
 import { CreateStaffBody, UpdateStaffParams, UpdateStaffBody, DeleteStaffParams, GetStaffParams } from "@workspace/api-zod";
 import { sendStaffInviteEmail } from "../lib/email";
@@ -74,6 +74,12 @@ router.patch("/:id", async (req, res) => {
     .where(and(eq(staffTable.id, p.data.id), eq(staffTable.storeId, storeId)))
     .returning();
   if (!row) return res.status(404).json({ error: "Not found" });
+  // Cascade isActive change to their user account (if they have one)
+  if (parsed.data.isActive !== undefined && row.email) {
+    await db.update(usersTable)
+      .set({ isActive: parsed.data.isActive })
+      .where(and(eq(usersTable.email, row.email), eq(usersTable.storeId, storeId)));
+  }
   return res.json(formatStaff(row));
 });
 

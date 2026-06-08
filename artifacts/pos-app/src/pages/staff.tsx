@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy, Users, Shield, KeyRound } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Mail, UserPlus, Check, Copy, Users, Shield, KeyRound, UserX, UserCheck } from "lucide-react";
 
 const ALL_PERMISSIONS: { key: string; label: string; group: string }[] = [
   { key: "dashboard", label: "Dashboard", group: "Core" },
@@ -585,7 +585,7 @@ export default function Staff() {
                 <TableCell><Badge variant="secondary">{s.role}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{s.email || s.phone || "—"}</TableCell>
                 <TableCell>
-                  <Badge variant={s.isActive ? "default" : "secondary"}>{s.isActive ? "Active" : "Inactive"}</Badge>
+                  <Badge variant={s.isActive ? "default" : "outline"} className={!s.isActive ? "text-muted-foreground" : ""}>{s.isActive ? "Active" : "Left"}</Badge>
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">
@@ -593,6 +593,33 @@ export default function Staff() {
                     {s.email && (
                       <Button variant="ghost" size="icon" title="Reset Password" disabled={resetting === s.id} onClick={() => handleResetPassword(s)}>
                         {resetting === s.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4 text-amber-500" />}
+                      </Button>
+                    )}
+                    {s.isActive ? (
+                      <Button
+                        variant="ghost" size="icon"
+                        title="Mark as Left (deactivate)"
+                        onClick={() => {
+                          if (confirm(`Mark ${s.name} as left? They will no longer be able to log in.`)) {
+                            updateStaff.mutate({ id: s.id, data: { isActive: false } }, {
+                              onSuccess: () => queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() })
+                            });
+                          }
+                        }}
+                      >
+                        <UserX className="w-4 h-4 text-amber-600" />
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost" size="icon"
+                        title="Reactivate"
+                        onClick={() => {
+                          updateStaff.mutate({ id: s.id, data: { isActive: true } }, {
+                            onSuccess: () => queryClient.invalidateQueries({ queryKey: getListStaffQueryKey() })
+                          });
+                        }}
+                      >
+                        <UserCheck className="w-4 h-4 text-green-600" />
                       </Button>
                     )}
                     <Button variant="ghost" size="icon" className="text-destructive" title="Delete" onClick={() => handleDelete(s.id)}><Trash2 className="w-4 h-4" /></Button>
