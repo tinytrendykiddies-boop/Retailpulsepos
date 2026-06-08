@@ -154,9 +154,10 @@ export default function Categories() {
         </DialogContent>
       </Dialog>
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Description</TableHead>
@@ -184,6 +185,7 @@ export default function Categories() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
     </div>
   );
