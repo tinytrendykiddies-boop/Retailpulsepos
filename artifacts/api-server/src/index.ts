@@ -32,6 +32,42 @@ async function runMigrations() {
       trial_ends_at = NOW() + INTERVAL '10 years'
     WHERE email = 'demo@retailpulsepos.com'
   `);
+  // Gift registry tables
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS gift_registries (
+      id serial PRIMARY KEY,
+      store_id integer NOT NULL DEFAULT 1,
+      registrant_name text NOT NULL,
+      partner_name text,
+      event_type text NOT NULL,
+      event_date text,
+      registry_code text NOT NULL UNIQUE,
+      phone text,
+      email text,
+      notes text,
+      status text NOT NULL DEFAULT 'active',
+      created_at timestamp NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS gift_registry_items (
+      id serial PRIMARY KEY,
+      registry_id integer NOT NULL REFERENCES gift_registries(id) ON DELETE CASCADE,
+      product_id integer NOT NULL REFERENCES products(id),
+      quantity_requested integer NOT NULL DEFAULT 1,
+      quantity_fulfilled integer NOT NULL DEFAULT 0,
+      notes text,
+      created_at timestamp NOT NULL DEFAULT now()
+    )
+  `);
+  // Extend WING frozen foods trial by 30 days (one-time, only if currently expired or expiring soon)
+  await db.execute(sql`
+    UPDATE stores
+    SET subscription_status = 'trial',
+        trial_ends_at = NOW() + INTERVAL '30 days'
+    WHERE email = 'tosinawobiyi@gmail.com'
+      AND trial_ends_at < NOW() + INTERVAL '25 days'
+  `);
 }
 
 async function checkSubscriptionExpiry() {
