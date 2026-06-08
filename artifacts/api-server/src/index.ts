@@ -63,7 +63,7 @@ async function runMigrations() {
   // One-time: set known temp password for olaide.adedayo@yahoo.com (superadmin, SMTP reset unavailable)
   // Temp password: RetailPulse@2026  — user must change after first login
   const _tempHash = "$2b$10$6W8lcB4tnVzmPyDqJG5dquFGdmFly/rTnGnKjvVA1VyedTr4lx93O";
-  await db.update(usersTable).set({ password: _tempHash }).where(eq(usersTable.email, "olaide.adedayo@yahoo.com"));
+  await db.update(usersTable).set({ passwordHash: _tempHash }).where(eq(usersTable.email, "olaide.adedayo@yahoo.com"));
   // Extend WING frozen foods trial by 30 days (one-time, only if currently expired or expiring soon)
   await db.execute(sql`
     UPDATE stores
