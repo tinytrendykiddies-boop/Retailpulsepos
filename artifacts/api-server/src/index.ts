@@ -64,6 +64,29 @@ async function runMigrations() {
   // Temp password: RetailPulse@2026  — user must change after first login
   const _tempHash = "$2b$10$6W8lcB4tnVzmPyDqJG5dquFGdmFly/rTnGnKjvVA1VyedTr4lx93O";
   await db.update(usersTable).set({ passwordHash: _tempHash }).where(eq(usersTable.email, "olaide.adedayo@yahoo.com"));
+  // Create dedicated superadmin account (admin-only, no store data mixed in)
+  // Login: admin@retailpulsepos.com / Admin@RetailPulse1
+  const existingAdminStore = await db.select({ id: storesTable.id }).from(storesTable).where(eq(storesTable.email, "admin@retailpulsepos.com"));
+  if (existingAdminStore.length === 0) {
+    const [adminStore] = await db.insert(storesTable).values({
+      name: "RetailPulse Admin",
+      email: "admin@retailpulsepos.com",
+      plan: "enterprise",
+      subscriptionStatus: "active",
+      trialEndsAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
+      isActive: true,
+    }).returning({ id: storesTable.id });
+    await db.insert(usersTable).values({
+      name: "Super Admin",
+      email: "admin@retailpulsepos.com",
+      passwordHash: "$2b$10$MW6IjZcIVGLvbm2p9WJa2urSB6K6DcLMMNAysZdwLmPXV4XzBliaS",
+      role: "superadmin",
+      storeId: adminStore.id,
+    });
+  } else {
+    // Ensure the admin account stays on enterprise forever
+    await db.update(storesTable).set({ plan: "enterprise", subscriptionStatus: "active", trialEndsAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000) }).where(eq(storesTable.email, "admin@retailpulsepos.com"));
+  }
   // Extend WING frozen foods trial by 30 days (one-time, only if currently expired or expiring soon)
   await db.execute(sql`
     UPDATE stores

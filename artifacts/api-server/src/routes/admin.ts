@@ -80,4 +80,41 @@ router.delete("/stores/:id/products", async (req, res) => {
   return res.json({ deleted: result.length });
 });
 
+// DELETE /api/admin/stores/:id - permanently delete a store and all its data
+router.delete("/stores/:id", async (req, res) => {
+  if (!isSuperAdmin(req)) return res.status(403).json({ error: "Super admin only" });
+  const storeId = Number(req.params.id);
+  if (!storeId || isNaN(storeId)) return res.status(400).json({ error: "Invalid store id" });
+  if (storeId === 1) return res.status(400).json({ error: "Cannot delete the primary superadmin store" });
+
+  const [store] = await db.select({ name: storesTable.name, email: storesTable.email }).from(storesTable).where(eq(storesTable.id, storeId));
+  if (!store) return res.status(404).json({ error: "Store not found" });
+  if (store.email === "demo@retailpulsepos.com") return res.status(400).json({ error: "Cannot delete the demo store" });
+
+  // Cascade delete all store data in dependency order
+  await db.execute(sql`DELETE FROM gift_registry_items WHERE registry_id IN (SELECT id FROM gift_registries WHERE store_id = ${storeId})`);
+  await db.execute(sql`DELETE FROM gift_registries WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM online_order_items WHERE order_id IN (SELECT id FROM online_orders WHERE store_id = ${storeId})`);
+  await db.execute(sql`DELETE FROM online_orders WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM online_store_products WHERE online_store_id IN (SELECT id FROM online_stores WHERE store_id = ${storeId})`);
+  await db.execute(sql`DELETE FROM online_stores WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM sale_items WHERE sale_id IN (SELECT id FROM sales WHERE store_id = ${storeId})`);
+  await db.execute(sql`DELETE FROM sales WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM purchase_items WHERE purchase_id IN (SELECT id FROM purchases WHERE store_id = ${storeId})`);
+  await db.execute(sql`DELETE FROM purchases WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM expenses WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM returns WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM staff WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM suppliers WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM products WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM categories WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM customers WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM subscriptions WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM sms_credits WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM users WHERE store_id = ${storeId}`);
+  await db.execute(sql`DELETE FROM stores WHERE id = ${storeId}`);
+
+  return res.json({ success: true, deleted: store.name });
+});
+
 export default router;

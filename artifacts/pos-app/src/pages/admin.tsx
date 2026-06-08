@@ -48,6 +48,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [clearingProducts, setClearingProducts] = useState(false);
+  const [deletingStore, setDeletingStore] = useState<number | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -81,6 +82,19 @@ export default function Admin() {
   const extendTrial = (id: number) => {
     const trialEndsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     updateStore(id, { subscriptionStatus: "trial", trialEndsAt });
+  };
+
+  const deleteStore = async (store: StoreData) => {
+    if (!window.confirm(`⚠️ PERMANENTLY DELETE "${store.name}"?\n\nThis will erase ALL their data — sales, products, staff, expenses — everything. This cannot be undone.\n\nType OK to confirm.`)) return;
+    setDeletingStore(store.id);
+    try {
+      const res = await fetch(`${BASE}/api/admin/stores/${store.id}`, { method: "DELETE", credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || "Delete failed"); return; }
+      await fetchData();
+    } finally {
+      setDeletingStore(null);
+    }
   };
 
   const clearAllProducts = async () => {
@@ -213,6 +227,9 @@ export default function Admin() {
                           </Select>
                           <Button variant="outline" size="sm" className="h-7 px-2 text-xs gap-1" title="Extend trial by 30 days" onClick={() => extendTrial(store.id)}>
                             <CalendarPlus className="w-3 h-3" /> +30d
+                          </Button>
+                          <Button variant="destructive" size="sm" className="h-7 px-2 text-xs gap-1" title="Delete store permanently" onClick={() => deleteStore(store)} disabled={deletingStore === store.id}>
+                            {deletingStore === store.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
                           </Button>
                         </div>
                       </TableCell>
