@@ -328,9 +328,10 @@ export default function Customers() {
             {search && <Button variant="ghost" size="sm" onClick={() => setSearch("")}>Clear</Button>}
           </div>
 
-          <div className="border rounded-md">
+          <div className="border rounded-md overflow-hidden">
+            <div className="overflow-y-auto max-h-[600px]">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 bg-background z-10">
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Phone</TableHead>
@@ -383,6 +384,7 @@ export default function Customers() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           </div>
         </TabsContent>
 

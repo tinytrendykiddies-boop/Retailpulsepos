@@ -110,9 +110,10 @@ export default function Brands() {
           </Link>
         </div>
       ) : (
-        <div className="border rounded-md">
+        <div className="border rounded-md overflow-hidden">
+          <div className="overflow-y-auto max-h-[600px]">
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 bg-background z-10">
               <TableRow>
                 <TableHead>Brand Name</TableHead>
                 <TableHead>Products</TableHead>
@@ -147,6 +148,7 @@ export default function Brands() {
               ))}
             </TableBody>
           </Table>
+          </div>
         </div>
       )}
 

@@ -60,9 +60,10 @@ function SupplierReportsContent() {
         </Card>
       </div>
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead className="w-[40px]">#</TableHead>
               <TableHead>Supplier</TableHead>
@@ -96,6 +97,7 @@ function SupplierReportsContent() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
     </div>
   );

@@ -130,9 +130,10 @@ export default function Suppliers() {
         </DialogContent>
       </Dialog>
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead>Company</TableHead>
               <TableHead>Contact</TableHead>
@@ -164,6 +165,7 @@ export default function Suppliers() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
     </div>
   );

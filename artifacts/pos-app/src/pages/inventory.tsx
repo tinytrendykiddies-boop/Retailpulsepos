@@ -823,9 +823,10 @@ export default function Inventory() {
         </div>
       )}
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead className="w-10">
                 <Checkbox
@@ -896,6 +897,7 @@ export default function Inventory() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
 
       {(products?.length ?? 0) > 0 && (() => {

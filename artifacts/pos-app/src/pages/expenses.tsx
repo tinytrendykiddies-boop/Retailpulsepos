@@ -187,9 +187,10 @@ export default function Expenses() {
         {expenses && <span className="ml-auto text-sm font-semibold text-muted-foreground">Total: <span className="text-foreground">₦{totalExpenses.toFixed(2)}</span></span>}
       </div>
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead>Title</TableHead>
               <TableHead>Category</TableHead>
@@ -237,6 +238,7 @@ export default function Expenses() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
     </div>
   );

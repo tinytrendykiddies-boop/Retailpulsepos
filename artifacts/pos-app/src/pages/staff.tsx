@@ -167,9 +167,10 @@ function UserAccountsSection() {
         <p className="text-sm text-muted-foreground mt-1">Control which modules each user can access.</p>
       </div>
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead>User</TableHead>
               <TableHead>Role</TableHead>
@@ -211,6 +212,7 @@ function UserAccountsSection() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
 
       <Dialog open={!!editingUser} onOpenChange={o => { if (!o) { setEditingUser(null); fetchUsers(); } }}>
@@ -544,9 +546,10 @@ export default function Staff() {
         </DialogContent>
       </Dialog>
 
-      <div className="border rounded-md">
+      <div className="border rounded-md overflow-hidden">
+        <div className="overflow-y-auto max-h-[600px]">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Role</TableHead>
@@ -599,6 +602,7 @@ export default function Staff() {
             ))}
           </TableBody>
         </Table>
+        </div>
       </div>
 
       <div className="border-t pt-6">
