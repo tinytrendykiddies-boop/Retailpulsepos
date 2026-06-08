@@ -7,7 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, Trash2, CheckCircle, Package, PenLine, Truck } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Loader2, Plus, Trash2, CheckCircle, Package, PenLine, Truck, ChevronsUpDown, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useMutation } from "@tanstack/react-query";
 
@@ -40,6 +43,7 @@ export default function Purchases() {
   const [items, setItems] = useState<PurchaseItem[]>([]);
   const [expectedDate, setExpectedDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [openCombobox, setOpenCombobox] = useState<number | null>(null);
 
   const createPurchaseMutation = useMutation({
     mutationFn: async (payload: any) => {
@@ -118,7 +122,7 @@ export default function Purchases() {
           <DialogTrigger asChild>
             <Button><Plus className="w-4 h-4 mr-2" /> New Order</Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Create Purchase Order</DialogTitle></DialogHeader>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -162,15 +166,45 @@ export default function Purchases() {
                       {item.mode === "existing" ? (
                         <>
                           <label className="text-xs text-muted-foreground">Product (from inventory)</label>
-                          <Select
-                            value={item.productId ? String(item.productId) : ""}
-                            onValueChange={v => updateItem(idx, { productId: Number(v) })}
-                          >
-                            <SelectTrigger className="h-8 text-sm mt-0.5"><SelectValue placeholder="Select product" /></SelectTrigger>
-                            <SelectContent>
-                              {products?.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
+                          <Popover open={openCombobox === idx} onOpenChange={o => setOpenCombobox(o ? idx : null)}>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className="w-full h-8 text-sm mt-0.5 justify-between font-normal"
+                              >
+                                <span className="truncate">
+                                  {item.productId
+                                    ? products?.find(p => p.id === item.productId)?.name ?? "Select product"
+                                    : "Select product"}
+                                </span>
+                                <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[260px] p-0" align="start">
+                              <Command>
+                                <CommandInput placeholder="Search products..." className="h-8" />
+                                <CommandList>
+                                  <CommandEmpty>No products found.</CommandEmpty>
+                                  <CommandGroup>
+                                    {products?.map(p => (
+                                      <CommandItem
+                                        key={p.id}
+                                        value={p.name}
+                                        onSelect={() => {
+                                          updateItem(idx, { productId: p.id });
+                                          setOpenCombobox(null);
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-3.5 w-3.5", item.productId === p.id ? "opacity-100" : "opacity-0")} />
+                                        {p.name}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
                         </>
                       ) : (
                         <>
