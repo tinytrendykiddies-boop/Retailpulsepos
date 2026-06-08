@@ -40,8 +40,8 @@ channel = "stable-25_05"
 GRANT_ENTERPRISE_STORE_IDS = "1,3"
 
 [userenv.shared]
-SMTP_HOST = "mail.retailpulsepos.com"
-SMTP_PORT = "587"
-SMTP_SECURE = "false"
+SMTP_HOST = "da29.host-ww.net"
+SMTP_PORT = "465"
+SMTP_SECURE = "true"
 EMAIL_FROM = "RetailPulse <info@retailpulsepos.com>"
 EMAIL_DOMAIN = "retailpulsepos.com"
