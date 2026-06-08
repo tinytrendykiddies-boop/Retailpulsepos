@@ -87,8 +87,21 @@ router.delete("/:id", async (req, res) => {
   const storeId = req.user!.storeId;
   const p = DeleteStaffParams.safeParse({ id: Number(req.params.id) });
   if (!p.success) return res.status(400).json({ error: "Invalid id" });
+  // Fetch staff first so we can clean up their user account too
+  const [staff] = await db.select({ email: staffTable.email })
+    .from(staffTable)
+    .where(and(eq(staffTable.id, p.data.id), eq(staffTable.storeId, storeId)));
   await db.delete(staffTable)
     .where(and(eq(staffTable.id, p.data.id), eq(staffTable.storeId, storeId)));
+  // Also remove their login account (non-admin only) so permissions are wiped
+  if (staff?.email) {
+    await db.delete(usersTable)
+      .where(and(
+        eq(usersTable.email, staff.email),
+        eq(usersTable.storeId, storeId),
+        eq(usersTable.role, "staff")
+      ));
+  }
   return res.status(204).send();
 });
 
