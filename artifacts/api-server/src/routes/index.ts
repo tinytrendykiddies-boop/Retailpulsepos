@@ -22,6 +22,7 @@ import fundTransfersRouter from "./fund-transfers";
 import smsRouter from "./sms";
 import ecommerceRouter from "./ecommerce";
 import vouchersRouter from "./vouchers";
+import giftRegistryRouter from "./gift-registry";
 import { requireAuth, requireSubscription } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -54,5 +55,6 @@ router.use("/people", requireAuth, requireSubscription, peopleRouter);
 router.use("/fund-transfers", requireAuth, requireSubscription, fundTransfersRouter);
 router.use("/sms", requireAuth, requireSubscription, smsRouter);
 router.use("/vouchers", requireAuth, requireSubscription, vouchersRouter);
+router.use("/gift-registry", requireAuth, requireSubscription, giftRegistryRouter);
 
 export default router;

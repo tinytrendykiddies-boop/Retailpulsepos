@@ -22,6 +22,7 @@ export interface BusinessTypeConfig {
     returns: boolean;
     attendance: boolean;
     checklists: boolean;
+    giftRegistry: boolean;
   };
   quickActions: Array<{ label: string; href: string }>;
   demoEmail: string;
@@ -44,7 +45,7 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     modules: {
       inventory: true, purchases: true, suppliers: true,
       customers: true, loyalty: true, accounting: true,
-      returns: true, attendance: true, checklists: true,
+      returns: true, attendance: true, checklists: true, giftRegistry: false,
     },
     quickActions: [
       { label: "New Sale", href: "/sales/new" },
@@ -70,12 +71,12 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     modules: {
       inventory: true, purchases: true, suppliers: true,
       customers: true, loyalty: true, accounting: true,
-      returns: true, attendance: true, checklists: false,
+      returns: true, attendance: true, checklists: false, giftRegistry: true,
     },
     quickActions: [
       { label: "New Sale", href: "/sales/new" },
       { label: "Add Style", href: "/inventory?add=1" },
-      { label: "Customers", href: "/customers" },
+      { label: "Gift Registry", href: "/gift-registry" },
       { label: "Returns", href: "/returns" },
     ],
     demoEmail: "demo@fashion.retailpulse.ng",
@@ -96,7 +97,7 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     modules: {
       inventory: true, purchases: true, suppliers: true,
       customers: false, loyalty: false, accounting: true,
-      returns: true, attendance: true, checklists: false,
+      returns: true, attendance: true, checklists: false, giftRegistry: false,
     },
     quickActions: [
       { label: "New Sale", href: "/sales/new" },
@@ -122,7 +123,7 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     modules: {
       inventory: true, purchases: true, suppliers: true,
       customers: true, loyalty: false, accounting: true,
-      returns: false, attendance: true, checklists: true,
+      returns: false, attendance: true, checklists: true, giftRegistry: false,
     },
     quickActions: [
       { label: "New Order", href: "/sales/new" },
@@ -148,7 +149,7 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     modules: {
       inventory: false, purchases: false, suppliers: false,
       customers: true, loyalty: true, accounting: true,
-      returns: false, attendance: true, checklists: true,
+      returns: false, attendance: true, checklists: true, giftRegistry: false,
     },
     quickActions: [
       { label: "New Booking", href: "/sales/new" },
@@ -174,7 +175,7 @@ export const BUSINESS_TYPES: Record<BusinessType, BusinessTypeConfig> = {
     modules: {
       inventory: true, purchases: true, suppliers: true,
       customers: true, loyalty: true, accounting: true,
-      returns: false, attendance: true, checklists: true,
+      returns: false, attendance: true, checklists: true, giftRegistry: true,
     },
     quickActions: [
       { label: "New Order", href: "/sales/new" },

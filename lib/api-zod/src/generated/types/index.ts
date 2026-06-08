@@ -6,10 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './addGiftRegistryItemRequest';
 export * from './category';
 export * from './categoryInput';
 export * from './categoryUpdate';
+export * from './createGiftRegistryRequest';
 export * from './dashboardSummary';
+export * from './deleteGiftRegistry200';
+export * from './deleteGiftRegistryItem200';
 export * from './errorEnvelope';
 export * from './expense';
 export * from './expenseBreakdown';
@@ -17,8 +21,12 @@ export * from './expenseInput';
 export * from './expenseUpdate';
 export * from './getProfitLossParams';
 export * from './getProfitLossPeriod';
+export * from './giftRegistry';
+export * from './giftRegistryDetail';
+export * from './giftRegistryItem';
 export * from './healthStatus';
 export * from './listExpensesParams';
+export * from './listGiftRegistriesParams';
 export * from './listProductsParams';
 export * from './listPurchasesParams';
 export * from './listSalesParams';
@@ -47,5 +55,6 @@ export * from './supplier';
 export * from './supplierInput';
 export * from './supplierUpdate';
 export * from './topProduct';
+export * from './updateGiftRegistryItemRequest';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';

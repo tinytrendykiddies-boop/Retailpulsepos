@@ -722,3 +722,238 @@ export const GetStorageObjectParams = zod.object({
 })
 
 
+/**
+ * @summary List all gift registries
+ */
+export const ListGiftRegistriesQueryParams = zod.object({
+  "search": zod.coerce.string().optional(),
+  "status": zod.coerce.string().optional(),
+  "eventType": zod.coerce.string().optional()
+})
+
+export const ListGiftRegistriesResponseItem = zod.object({
+  "id": zod.number(),
+  "storeId": zod.number(),
+  "registrantName": zod.string(),
+  "partnerName": zod.string().nullish(),
+  "eventType": zod.string(),
+  "eventDate": zod.string().nullish(),
+  "registryCode": zod.string(),
+  "phone": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "status": zod.string(),
+  "itemCount": zod.number(),
+  "fulfilledCount": zod.number(),
+  "createdAt": zod.string()
+})
+export const ListGiftRegistriesResponse = zod.array(ListGiftRegistriesResponseItem)
+
+
+/**
+ * @summary Create a gift registry
+ */
+
+
+
+
+export const CreateGiftRegistryBody = zod.object({
+  "registrantName": zod.string().min(1),
+  "partnerName": zod.string().optional(),
+  "eventType": zod.string().min(1),
+  "eventDate": zod.string().optional(),
+  "phone": zod.string().optional(),
+  "email": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "status": zod.string().optional()
+})
+
+
+/**
+ * @summary Look up a registry by code
+ */
+export const LookupGiftRegistryParams = zod.object({
+  "code": zod.coerce.string()
+})
+
+export const LookupGiftRegistryResponse = zod.object({
+  "id": zod.number(),
+  "storeId": zod.number(),
+  "registrantName": zod.string(),
+  "partnerName": zod.string().nullish(),
+  "eventType": zod.string(),
+  "eventDate": zod.string().nullish(),
+  "registryCode": zod.string(),
+  "phone": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "status": zod.string(),
+  "itemCount": zod.number(),
+  "fulfilledCount": zod.number(),
+  "createdAt": zod.string()
+}).and(zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "registryId": zod.number(),
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "productSku": zod.string().nullish(),
+  "price": zod.number(),
+  "quantityRequested": zod.number(),
+  "quantityFulfilled": zod.number(),
+  "notes": zod.string().nullish()
+}))
+}))
+
+
+/**
+ * @summary Get a registry with its items
+ */
+export const GetGiftRegistryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetGiftRegistryResponse = zod.object({
+  "id": zod.number(),
+  "storeId": zod.number(),
+  "registrantName": zod.string(),
+  "partnerName": zod.string().nullish(),
+  "eventType": zod.string(),
+  "eventDate": zod.string().nullish(),
+  "registryCode": zod.string(),
+  "phone": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "status": zod.string(),
+  "itemCount": zod.number(),
+  "fulfilledCount": zod.number(),
+  "createdAt": zod.string()
+}).and(zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "registryId": zod.number(),
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "productSku": zod.string().nullish(),
+  "price": zod.number(),
+  "quantityRequested": zod.number(),
+  "quantityFulfilled": zod.number(),
+  "notes": zod.string().nullish()
+}))
+}))
+
+
+/**
+ * @summary Update a registry
+ */
+export const UpdateGiftRegistryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+
+export const UpdateGiftRegistryBody = zod.object({
+  "registrantName": zod.string().min(1),
+  "partnerName": zod.string().optional(),
+  "eventType": zod.string().min(1),
+  "eventDate": zod.string().optional(),
+  "phone": zod.string().optional(),
+  "email": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "status": zod.string().optional()
+})
+
+export const UpdateGiftRegistryResponse = zod.object({
+  "id": zod.number(),
+  "storeId": zod.number(),
+  "registrantName": zod.string(),
+  "partnerName": zod.string().nullish(),
+  "eventType": zod.string(),
+  "eventDate": zod.string().nullish(),
+  "registryCode": zod.string(),
+  "phone": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "status": zod.string(),
+  "itemCount": zod.number(),
+  "fulfilledCount": zod.number(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a registry
+ */
+export const DeleteGiftRegistryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteGiftRegistryResponse = zod.object({
+  "success": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Add an item to a registry
+ */
+export const AddGiftRegistryItemParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+export const AddGiftRegistryItemBody = zod.object({
+  "productId": zod.number(),
+  "quantityRequested": zod.number().min(1).optional(),
+  "notes": zod.string().optional()
+})
+
+
+/**
+ * @summary Update a registry item (e.g. mark fulfilled)
+ */
+export const UpdateGiftRegistryItemParams = zod.object({
+  "id": zod.coerce.number(),
+  "itemId": zod.coerce.number()
+})
+
+export const updateGiftRegistryItemBodyQuantityFulfilledMin = 0;
+
+
+
+
+export const UpdateGiftRegistryItemBody = zod.object({
+  "quantityFulfilled": zod.number().min(updateGiftRegistryItemBodyQuantityFulfilledMin).optional(),
+  "quantityRequested": zod.number().min(1).optional(),
+  "notes": zod.string().optional()
+})
+
+export const UpdateGiftRegistryItemResponse = zod.object({
+  "id": zod.number(),
+  "registryId": zod.number(),
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "productSku": zod.string().nullish(),
+  "price": zod.number(),
+  "quantityRequested": zod.number(),
+  "quantityFulfilled": zod.number(),
+  "notes": zod.string().nullish()
+})
+
+
+/**
+ * @summary Remove an item from a registry
+ */
+export const DeleteGiftRegistryItemParams = zod.object({
+  "id": zod.coerce.number(),
+  "itemId": zod.coerce.number()
+})
+
+export const DeleteGiftRegistryItemResponse = zod.object({
+  "success": zod.boolean().optional()
+})
+
+

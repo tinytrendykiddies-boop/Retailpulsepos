@@ -17,3 +17,4 @@ export * from "./fund-transfers";
 export * from "./sms";
 export * from "./ecommerce";
 export * from "./vouchers";
+export * from "./gift-registry";

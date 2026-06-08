@@ -48,6 +48,7 @@ import {
   MessageSquare,
   Globe,
   Ticket,
+  Gift,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -128,6 +129,13 @@ function filterSectionsForBusiness(sections: NavSection[], businessType: string 
 
     if (section.id === "accounting" && !m.accounting) return [];
 
+    if (section.id === "sales" && section.kind === "collapsible" && section.items) {
+      return [{ ...section, items: section.items.filter(item => {
+        if (item.href === "/gift-registry" && !m.giftRegistry) return false;
+        return true;
+      })}];
+    }
+
     return [section];
   });
 }
@@ -200,6 +208,7 @@ const ALL_SECTIONS: NavSection[] = [
       { name: "New Sale", href: "/sales/new", icon: PlusCircle, permission: "pos" },
       { name: "Sales History", href: "/sales", icon: Receipt, permission: "sales" },
       { name: "Gift Vouchers", href: "/vouchers", icon: Ticket, permission: "sales" },
+      { name: "Gift Registry", href: "/gift-registry", icon: Gift, permission: "sales" },
     ],
   },
   {

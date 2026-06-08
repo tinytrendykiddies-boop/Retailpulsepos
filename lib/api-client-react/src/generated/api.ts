@@ -20,18 +20,26 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddGiftRegistryItemRequest,
   Category,
   CategoryInput,
   CategoryUpdate,
+  CreateGiftRegistryRequest,
   DashboardSummary,
+  DeleteGiftRegistry200,
+  DeleteGiftRegistryItem200,
   ErrorEnvelope,
   Expense,
   ExpenseBreakdown,
   ExpenseInput,
   ExpenseUpdate,
   GetProfitLossParams,
+  GiftRegistry,
+  GiftRegistryDetail,
+  GiftRegistryItem,
   HealthStatus,
   ListExpensesParams,
+  ListGiftRegistriesParams,
   ListProductsParams,
   ListPurchasesParams,
   ListSalesParams,
@@ -56,6 +64,7 @@ import type {
   SupplierInput,
   SupplierUpdate,
   TopProduct,
+  UpdateGiftRegistryItemRequest,
   UploadUrlRequest,
   UploadUrlResponse
 } from './api.schemas';
@@ -3144,4 +3153,673 @@ export function useGetStorageObject<TData = Awaited<ReturnType<typeof getStorage
 
 
 
+
+export const getListGiftRegistriesUrl = (params?: ListGiftRegistriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/gift-registry?${stringifiedParams}` : `/api/gift-registry`
+}
+
+/**
+ * @summary List all gift registries
+ */
+export const listGiftRegistries = async (params?: ListGiftRegistriesParams, options?: RequestInit): Promise<GiftRegistry[]> => {
+
+  return customFetch<GiftRegistry[]>(getListGiftRegistriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGiftRegistriesQueryKey = (params?: ListGiftRegistriesParams,) => {
+    return [
+    `/api/gift-registry`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListGiftRegistriesQueryOptions = <TData = Awaited<ReturnType<typeof listGiftRegistries>>, TError = ErrorType<unknown>>(params?: ListGiftRegistriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGiftRegistries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGiftRegistriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGiftRegistries>>> = ({ signal }) => listGiftRegistries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGiftRegistries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListGiftRegistriesQueryResult = NonNullable<Awaited<ReturnType<typeof listGiftRegistries>>>
+export type ListGiftRegistriesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all gift registries
+ */
+
+export function useListGiftRegistries<TData = Awaited<ReturnType<typeof listGiftRegistries>>, TError = ErrorType<unknown>>(
+ params?: ListGiftRegistriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGiftRegistries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListGiftRegistriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateGiftRegistryUrl = () => {
+
+
+
+
+  return `/api/gift-registry`
+}
+
+/**
+ * @summary Create a gift registry
+ */
+export const createGiftRegistry = async (createGiftRegistryRequest: CreateGiftRegistryRequest, options?: RequestInit): Promise<GiftRegistry> => {
+
+  return customFetch<GiftRegistry>(getCreateGiftRegistryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createGiftRegistryRequest,)
+  }
+);}
+
+
+
+
+export const getCreateGiftRegistryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGiftRegistry>>, TError,{data: BodyType<CreateGiftRegistryRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGiftRegistry>>, TError,{data: BodyType<CreateGiftRegistryRequest>}, TContext> => {
+
+const mutationKey = ['createGiftRegistry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGiftRegistry>>, {data: BodyType<CreateGiftRegistryRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGiftRegistry(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGiftRegistryMutationResult = NonNullable<Awaited<ReturnType<typeof createGiftRegistry>>>
+    export type CreateGiftRegistryMutationBody = BodyType<CreateGiftRegistryRequest>
+    export type CreateGiftRegistryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a gift registry
+ */
+export const useCreateGiftRegistry = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGiftRegistry>>, TError,{data: BodyType<CreateGiftRegistryRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createGiftRegistry>>,
+        TError,
+        {data: BodyType<CreateGiftRegistryRequest>},
+        TContext
+      > => {
+      return useMutation(getCreateGiftRegistryMutationOptions(options));
+    }
+
+export const getLookupGiftRegistryUrl = (code: string,) => {
+
+
+
+
+  return `/api/gift-registry/lookup/${code}`
+}
+
+/**
+ * @summary Look up a registry by code
+ */
+export const lookupGiftRegistry = async (code: string, options?: RequestInit): Promise<GiftRegistryDetail> => {
+
+  return customFetch<GiftRegistryDetail>(getLookupGiftRegistryUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getLookupGiftRegistryQueryKey = (code: string,) => {
+    return [
+    `/api/gift-registry/lookup/${code}`
+    ] as const;
+    }
+
+
+export const getLookupGiftRegistryQueryOptions = <TData = Awaited<ReturnType<typeof lookupGiftRegistry>>, TError = ErrorType<ErrorEnvelope>>(code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof lookupGiftRegistry>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLookupGiftRegistryQueryKey(code);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof lookupGiftRegistry>>> = ({ signal }) => lookupGiftRegistry(code, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(code), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof lookupGiftRegistry>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type LookupGiftRegistryQueryResult = NonNullable<Awaited<ReturnType<typeof lookupGiftRegistry>>>
+export type LookupGiftRegistryQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * @summary Look up a registry by code
+ */
+
+export function useLookupGiftRegistry<TData = Awaited<ReturnType<typeof lookupGiftRegistry>>, TError = ErrorType<ErrorEnvelope>>(
+ code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof lookupGiftRegistry>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getLookupGiftRegistryQueryOptions(code,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetGiftRegistryUrl = (id: number,) => {
+
+
+
+
+  return `/api/gift-registry/${id}`
+}
+
+/**
+ * @summary Get a registry with its items
+ */
+export const getGiftRegistry = async (id: number, options?: RequestInit): Promise<GiftRegistryDetail> => {
+
+  return customFetch<GiftRegistryDetail>(getGetGiftRegistryUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGiftRegistryQueryKey = (id: number,) => {
+    return [
+    `/api/gift-registry/${id}`
+    ] as const;
+    }
+
+
+export const getGetGiftRegistryQueryOptions = <TData = Awaited<ReturnType<typeof getGiftRegistry>>, TError = ErrorType<ErrorEnvelope>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGiftRegistry>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGiftRegistryQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGiftRegistry>>> = ({ signal }) => getGiftRegistry(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGiftRegistry>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGiftRegistryQueryResult = NonNullable<Awaited<ReturnType<typeof getGiftRegistry>>>
+export type GetGiftRegistryQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * @summary Get a registry with its items
+ */
+
+export function useGetGiftRegistry<TData = Awaited<ReturnType<typeof getGiftRegistry>>, TError = ErrorType<ErrorEnvelope>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGiftRegistry>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGiftRegistryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateGiftRegistryUrl = (id: number,) => {
+
+
+
+
+  return `/api/gift-registry/${id}`
+}
+
+/**
+ * @summary Update a registry
+ */
+export const updateGiftRegistry = async (id: number,
+    createGiftRegistryRequest: CreateGiftRegistryRequest, options?: RequestInit): Promise<GiftRegistry> => {
+
+  return customFetch<GiftRegistry>(getUpdateGiftRegistryUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createGiftRegistryRequest,)
+  }
+);}
+
+
+
+
+export const getUpdateGiftRegistryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGiftRegistry>>, TError,{id: number;data: BodyType<CreateGiftRegistryRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGiftRegistry>>, TError,{id: number;data: BodyType<CreateGiftRegistryRequest>}, TContext> => {
+
+const mutationKey = ['updateGiftRegistry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGiftRegistry>>, {id: number;data: BodyType<CreateGiftRegistryRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateGiftRegistry(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGiftRegistryMutationResult = NonNullable<Awaited<ReturnType<typeof updateGiftRegistry>>>
+    export type UpdateGiftRegistryMutationBody = BodyType<CreateGiftRegistryRequest>
+    export type UpdateGiftRegistryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a registry
+ */
+export const useUpdateGiftRegistry = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGiftRegistry>>, TError,{id: number;data: BodyType<CreateGiftRegistryRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateGiftRegistry>>,
+        TError,
+        {id: number;data: BodyType<CreateGiftRegistryRequest>},
+        TContext
+      > => {
+      return useMutation(getUpdateGiftRegistryMutationOptions(options));
+    }
+
+export const getDeleteGiftRegistryUrl = (id: number,) => {
+
+
+
+
+  return `/api/gift-registry/${id}`
+}
+
+/**
+ * @summary Delete a registry
+ */
+export const deleteGiftRegistry = async (id: number, options?: RequestInit): Promise<DeleteGiftRegistry200> => {
+
+  return customFetch<DeleteGiftRegistry200>(getDeleteGiftRegistryUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteGiftRegistryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGiftRegistry>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteGiftRegistry>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteGiftRegistry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGiftRegistry>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteGiftRegistry(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteGiftRegistryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGiftRegistry>>>
+
+    export type DeleteGiftRegistryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a registry
+ */
+export const useDeleteGiftRegistry = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGiftRegistry>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteGiftRegistry>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteGiftRegistryMutationOptions(options));
+    }
+
+export const getAddGiftRegistryItemUrl = (id: number,) => {
+
+
+
+
+  return `/api/gift-registry/${id}/items`
+}
+
+/**
+ * @summary Add an item to a registry
+ */
+export const addGiftRegistryItem = async (id: number,
+    addGiftRegistryItemRequest: AddGiftRegistryItemRequest, options?: RequestInit): Promise<GiftRegistryItem> => {
+
+  return customFetch<GiftRegistryItem>(getAddGiftRegistryItemUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addGiftRegistryItemRequest,)
+  }
+);}
+
+
+
+
+export const getAddGiftRegistryItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGiftRegistryItem>>, TError,{id: number;data: BodyType<AddGiftRegistryItemRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addGiftRegistryItem>>, TError,{id: number;data: BodyType<AddGiftRegistryItemRequest>}, TContext> => {
+
+const mutationKey = ['addGiftRegistryItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addGiftRegistryItem>>, {id: number;data: BodyType<AddGiftRegistryItemRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addGiftRegistryItem(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddGiftRegistryItemMutationResult = NonNullable<Awaited<ReturnType<typeof addGiftRegistryItem>>>
+    export type AddGiftRegistryItemMutationBody = BodyType<AddGiftRegistryItemRequest>
+    export type AddGiftRegistryItemMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add an item to a registry
+ */
+export const useAddGiftRegistryItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGiftRegistryItem>>, TError,{id: number;data: BodyType<AddGiftRegistryItemRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addGiftRegistryItem>>,
+        TError,
+        {id: number;data: BodyType<AddGiftRegistryItemRequest>},
+        TContext
+      > => {
+      return useMutation(getAddGiftRegistryItemMutationOptions(options));
+    }
+
+export const getUpdateGiftRegistryItemUrl = (id: number,
+    itemId: number,) => {
+
+
+
+
+  return `/api/gift-registry/${id}/items/${itemId}`
+}
+
+/**
+ * @summary Update a registry item (e.g. mark fulfilled)
+ */
+export const updateGiftRegistryItem = async (id: number,
+    itemId: number,
+    updateGiftRegistryItemRequest: UpdateGiftRegistryItemRequest, options?: RequestInit): Promise<GiftRegistryItem> => {
+
+  return customFetch<GiftRegistryItem>(getUpdateGiftRegistryItemUrl(id,itemId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateGiftRegistryItemRequest,)
+  }
+);}
+
+
+
+
+export const getUpdateGiftRegistryItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGiftRegistryItem>>, TError,{id: number;itemId: number;data: BodyType<UpdateGiftRegistryItemRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGiftRegistryItem>>, TError,{id: number;itemId: number;data: BodyType<UpdateGiftRegistryItemRequest>}, TContext> => {
+
+const mutationKey = ['updateGiftRegistryItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGiftRegistryItem>>, {id: number;itemId: number;data: BodyType<UpdateGiftRegistryItemRequest>}> = (props) => {
+          const {id,itemId,data} = props ?? {};
+
+          return  updateGiftRegistryItem(id,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGiftRegistryItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateGiftRegistryItem>>>
+    export type UpdateGiftRegistryItemMutationBody = BodyType<UpdateGiftRegistryItemRequest>
+    export type UpdateGiftRegistryItemMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a registry item (e.g. mark fulfilled)
+ */
+export const useUpdateGiftRegistryItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGiftRegistryItem>>, TError,{id: number;itemId: number;data: BodyType<UpdateGiftRegistryItemRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateGiftRegistryItem>>,
+        TError,
+        {id: number;itemId: number;data: BodyType<UpdateGiftRegistryItemRequest>},
+        TContext
+      > => {
+      return useMutation(getUpdateGiftRegistryItemMutationOptions(options));
+    }
+
+export const getDeleteGiftRegistryItemUrl = (id: number,
+    itemId: number,) => {
+
+
+
+
+  return `/api/gift-registry/${id}/items/${itemId}`
+}
+
+/**
+ * @summary Remove an item from a registry
+ */
+export const deleteGiftRegistryItem = async (id: number,
+    itemId: number, options?: RequestInit): Promise<DeleteGiftRegistryItem200> => {
+
+  return customFetch<DeleteGiftRegistryItem200>(getDeleteGiftRegistryItemUrl(id,itemId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteGiftRegistryItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGiftRegistryItem>>, TError,{id: number;itemId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteGiftRegistryItem>>, TError,{id: number;itemId: number}, TContext> => {
+
+const mutationKey = ['deleteGiftRegistryItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGiftRegistryItem>>, {id: number;itemId: number}> = (props) => {
+          const {id,itemId} = props ?? {};
+
+          return  deleteGiftRegistryItem(id,itemId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteGiftRegistryItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGiftRegistryItem>>>
+
+    export type DeleteGiftRegistryItemMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove an item from a registry
+ */
+export const useDeleteGiftRegistryItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGiftRegistryItem>>, TError,{id: number;itemId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteGiftRegistryItem>>,
+        TError,
+        {id: number;itemId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteGiftRegistryItemMutationOptions(options));
+    }
 

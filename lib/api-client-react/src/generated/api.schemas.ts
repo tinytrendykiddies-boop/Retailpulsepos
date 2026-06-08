@@ -345,6 +345,67 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+export interface GiftRegistry {
+  id: number;
+  storeId: number;
+  registrantName: string;
+  partnerName?: string | null;
+  eventType: string;
+  eventDate?: string | null;
+  registryCode: string;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  status: string;
+  itemCount: number;
+  fulfilledCount: number;
+  createdAt: string;
+}
+
+export interface GiftRegistryItem {
+  id: number;
+  registryId: number;
+  productId: number;
+  productName: string;
+  productSku?: string | null;
+  price: number;
+  quantityRequested: number;
+  quantityFulfilled: number;
+  notes?: string | null;
+}
+
+export type GiftRegistryDetail = GiftRegistry & {
+  items: GiftRegistryItem[];
+};
+
+export interface CreateGiftRegistryRequest {
+  /** @minLength 1 */
+  registrantName: string;
+  partnerName?: string;
+  /** @minLength 1 */
+  eventType: string;
+  eventDate?: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+  status?: string;
+}
+
+export interface AddGiftRegistryItemRequest {
+  productId: number;
+  /** @minimum 1 */
+  quantityRequested?: number;
+  notes?: string;
+}
+
+export interface UpdateGiftRegistryItemRequest {
+  /** @minimum 0 */
+  quantityFulfilled?: number;
+  /** @minimum 1 */
+  quantityRequested?: number;
+  notes?: string;
+}
+
 export interface UploadUrlRequest {
   /** @minLength 1 */
   name: string;
@@ -397,4 +458,18 @@ export const GetProfitLossPeriod = {
   quarter: 'quarter',
   year: 'year',
 } as const;
+
+export type ListGiftRegistriesParams = {
+search?: string;
+status?: string;
+eventType?: string;
+};
+
+export type DeleteGiftRegistry200 = {
+  success?: boolean;
+};
+
+export type DeleteGiftRegistryItem200 = {
+  success?: boolean;
+};
 

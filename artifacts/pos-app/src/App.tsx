@@ -49,6 +49,7 @@ import ForgotPassword from "@/pages/forgot-password";
 import ResetPassword from "@/pages/reset-password";
 import Subscribe from "@/pages/subscribe";
 import Landing from "@/pages/landing";
+import GiftRegistry from "@/pages/gift-registry";
 import EcommerceComingSoon from "@/pages/ecommerce-coming-soon";
 import EcommercePage from "@/pages/ecommerce";
 import Storefront from "@/pages/storefront";
@@ -175,6 +176,9 @@ function AppRoutes() {
         <Route path="/accounting/profit-loss" component={AccountingProfitLoss} />
         <Route path="/accounting/balance-sheet" component={AccountingBalanceSheet} />
         <Route path="/accounting/cash-flow" component={AccountingCashFlow} />
+
+        {/* Gift Registry */}
+        <Route path="/gift-registry" component={GiftRegistry} />
 
         {/* Enterprise */}
         <Route path="/checklists" component={Checklists} />

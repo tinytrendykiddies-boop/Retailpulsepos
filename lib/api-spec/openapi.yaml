@@ -809,6 +809,211 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 
+  # ── GIFT REGISTRY ────────────────────────────────────────────────────────────
+  /gift-registry:
+    get:
+      operationId: listGiftRegistries
+      tags: [gift-registry]
+      summary: List all gift registries
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: eventType
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of registries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftRegistry"
+    post:
+      operationId: createGiftRegistry
+      tags: [gift-registry]
+      summary: Create a gift registry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGiftRegistryRequest"
+      responses:
+        "201":
+          description: Created registry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRegistry"
+
+  /gift-registry/lookup/{code}:
+    get:
+      operationId: lookupGiftRegistry
+      tags: [gift-registry]
+      summary: Look up a registry by code
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Registry with items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRegistryDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /gift-registry/{id}:
+    get:
+      operationId: getGiftRegistry
+      tags: [gift-registry]
+      summary: Get a registry with its items
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Registry with items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRegistryDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      operationId: updateGiftRegistry
+      tags: [gift-registry]
+      summary: Update a registry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGiftRegistryRequest"
+      responses:
+        "200":
+          description: Updated registry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRegistry"
+    delete:
+      operationId: deleteGiftRegistry
+      tags: [gift-registry]
+      summary: Delete a registry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+
+  /gift-registry/{id}/items:
+    post:
+      operationId: addGiftRegistryItem
+      tags: [gift-registry]
+      summary: Add an item to a registry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddGiftRegistryItemRequest"
+      responses:
+        "201":
+          description: Added item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRegistryItem"
+
+  /gift-registry/{id}/items/{itemId}:
+    patch:
+      operationId: updateGiftRegistryItem
+      tags: [gift-registry]
+      summary: Update a registry item (e.g. mark fulfilled)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGiftRegistryItemRequest"
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRegistryItem"
+    delete:
+      operationId: deleteGiftRegistryItem
+      tags: [gift-registry]
+      summary: Remove an item from a registry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+
 components:
   schemas:
     HealthStatus:
@@ -1412,6 +1617,78 @@ components:
       properties:
         error:
           type: string
+
+    GiftRegistry:
+      type: object
+      required: [id, storeId, registrantName, eventType, registryCode, status, itemCount, fulfilledCount, createdAt]
+      properties:
+        id: { type: integer }
+        storeId: { type: integer }
+        registrantName: { type: string }
+        partnerName: { type: string, nullable: true }
+        eventType: { type: string }
+        eventDate: { type: string, nullable: true }
+        registryCode: { type: string }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        status: { type: string }
+        itemCount: { type: integer }
+        fulfilledCount: { type: integer }
+        createdAt: { type: string }
+
+    GiftRegistryItem:
+      type: object
+      required: [id, registryId, productId, productName, quantityRequested, quantityFulfilled, price]
+      properties:
+        id: { type: integer }
+        registryId: { type: integer }
+        productId: { type: integer }
+        productName: { type: string }
+        productSku: { type: string, nullable: true }
+        price: { type: number }
+        quantityRequested: { type: integer }
+        quantityFulfilled: { type: integer }
+        notes: { type: string, nullable: true }
+
+    GiftRegistryDetail:
+      allOf:
+        - $ref: "#/components/schemas/GiftRegistry"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/GiftRegistryItem"
+
+    CreateGiftRegistryRequest:
+      type: object
+      required: [registrantName, eventType]
+      properties:
+        registrantName: { type: string, minLength: 1 }
+        partnerName: { type: string }
+        eventType: { type: string, minLength: 1 }
+        eventDate: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        notes: { type: string }
+        status: { type: string }
+
+    AddGiftRegistryItemRequest:
+      type: object
+      required: [productId]
+      properties:
+        productId: { type: integer }
+        quantityRequested: { type: integer, minimum: 1 }
+        notes: { type: string }
+
+    UpdateGiftRegistryItemRequest:
+      type: object
+      properties:
+        quantityFulfilled: { type: integer, minimum: 0 }
+        quantityRequested: { type: integer, minimum: 1 }
+        notes: { type: string }
 
     UploadUrlRequest:
       type: object
