@@ -2,7 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { db, storesTable, usersTable, salesTable, saleItemsTable, productsTable, expensesTable } from "@workspace/db";
 import { and, eq, gte, inArray, lte, sql, sum, count } from "drizzle-orm";
-import { sendSubscriptionExpiryReminder, sendDailySummaryEmail } from "./lib/email";
+import { sendSubscriptionExpiryReminder, sendDailySummaryEmail, sendAdminExpiryAlert } from "./lib/email";
 
 async function runMigrations() {
   // Add sender_name column to sms_credits if it doesn't exist yet
@@ -103,6 +103,39 @@ async function checkSubscriptionExpiry() {
     const in9days = new Date(now.getTime() + 9 * 24 * 60 * 60 * 1000);
     const in11days = new Date(now.getTime() + 11 * 24 * 60 * 60 * 1000);
 
+    // ── 1. Auto-mark stores that have actually expired ──────────────────────
+    const justExpired = await db.select().from(storesTable).where(
+      and(
+        lte(storesTable.trialEndsAt, now),
+        sql`${storesTable.subscriptionStatus} IN ('trial', 'active')`,
+        sql`${storesTable.email} NOT IN ('demo@retailpulsepos.com', 'admin@retailpulsepos.com')`
+      )
+    );
+    if (justExpired.length > 0) {
+      const expiredIds = justExpired.map(s => s.id);
+      await db.update(storesTable)
+        .set({ subscriptionStatus: "expired" })
+        .where(inArray(storesTable.id, expiredIds));
+      logger.info({ count: justExpired.length, ids: expiredIds }, "Auto-marked stores as expired");
+
+      // Notify platform admin
+      const [adminStore] = await db.select({ id: storesTable.id }).from(storesTable).where(eq(storesTable.email, "admin@retailpulsepos.com"));
+      if (adminStore) {
+        const [adminUser] = await db.select({ email: usersTable.email }).from(usersTable).where(
+          and(eq(usersTable.storeId, adminStore.id), eq(usersTable.role, "superadmin"))
+        );
+        if (adminUser) {
+          await sendAdminExpiryAlert({
+            adminEmail: adminUser.email,
+            expiredStores: justExpired.map(s => ({
+              name: s.name, email: s.email, plan: s.plan, expiredAt: s.trialEndsAt,
+            })),
+          });
+        }
+      }
+    }
+
+    // ── 2. Send reminders to stores expiring in ~10 days ────────────────────
     // Trial stores expiring in ~10 days
     const expiringTrials = await db.select().from(storesTable).where(
       and(

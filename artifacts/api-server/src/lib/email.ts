@@ -503,3 +503,43 @@ export async function sendStaffInviteEmail({
     console.error("Failed to send staff invite email:", err);
   }
 }
+
+export async function sendAdminExpiryAlert({
+  expiredStores, adminEmail,
+}: { expiredStores: { name: string; email: string; plan: string; expiredAt: Date }[]; adminEmail: string }) {
+  const t = getTransporter();
+  if (!t || !expiredStores.length) return;
+  const rows = expiredStores.map(s =>
+    `<tr><td style="padding:8px 12px;border-bottom:1px solid #f3f4f6;font-weight:600">${s.name}</td><td style="padding:8px 12px;border-bottom:1px solid #f3f4f6;color:#6b7280">${s.email}</td><td style="padding:8px 12px;border-bottom:1px solid #f3f4f6">${s.plan}</td><td style="padding:8px 12px;border-bottom:1px solid #f3f4f6;color:#ef4444">${s.expiredAt.toLocaleDateString("en-NG")}</td></tr>`
+  ).join("");
+  try {
+    await t.sendMail({
+      from: FROM,
+      to: adminEmail,
+      subject: `⚠️ ${expiredStores.length} store${expiredStores.length > 1 ? "s" : ""} expired on RetailPulse`,
+      html: baseTemplate(`
+        <div class="header">
+          <h1>🛒 RetailPulse Admin</h1>
+          <p>Subscription Expiry Alert</p>
+        </div>
+        <div class="body">
+          <h2>⚠️ ${expiredStores.length} Store${expiredStores.length > 1 ? "s" : ""} Expired</h2>
+          <p>The following store${expiredStores.length > 1 ? "s have" : " has"} just been marked as expired. Their access is now blocked until they subscribe.</p>
+          <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">
+            <thead><tr style="background:#f9fafb">
+              <th style="padding:8px 12px;text-align:left;color:#6b7280;font-weight:600">Store</th>
+              <th style="padding:8px 12px;text-align:left;color:#6b7280;font-weight:600">Email</th>
+              <th style="padding:8px 12px;text-align:left;color:#6b7280;font-weight:600">Plan</th>
+              <th style="padding:8px 12px;text-align:left;color:#6b7280;font-weight:600">Expired</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <p>You can extend their trial or update their status from the Admin panel.</p>
+          <a href="${APP_URL}/admin" class="btn">Open Admin Panel</a>
+        </div>
+      `),
+    });
+  } catch (err) {
+    console.error("Failed to send admin expiry alert:", err);
+  }
+}
