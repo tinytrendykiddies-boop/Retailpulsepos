@@ -66,10 +66,9 @@ function FieldHint({ children }: { children: React.ReactNode }) {
 }
 
 function generateSKU() {
-  const prefix = "SKU";
-  const ts = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
-  return `${prefix}-${ts}-${rand}`;
+  const ts = Date.now().toString().slice(-7);
+  const rand = Math.floor(Math.random() * 100000).toString().padStart(5, "0");
+  return `${ts}${rand}`;
 }
 
 interface ProductFormProps {
