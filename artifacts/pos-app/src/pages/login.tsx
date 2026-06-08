@@ -4,7 +4,7 @@ import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, ArrowRight, ChevronDown, Sparkles } from "lucide-react";
+import { Loader2, ArrowRight, ChevronDown, Sparkles, Eye, EyeOff } from "lucide-react";
 import { BUSINESS_TYPE_LIST } from "@/lib/business-types";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -22,6 +22,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [showDirect, setShowDirect] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const doLogin = async (loginEmail: string, loginPassword: string) => {
     const res = await fetch(`${BASE}/api/auth/login`, {
@@ -124,7 +125,12 @@ export default function Login() {
                       Forgot password?
                     </Link>
                   </div>
-                  <Input type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
+                  <div className="relative mt-1">
+                    <Input type={showPassword ? "text" : "password"} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" className="pr-10" />
+                    <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 {error && <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>}
                 <Button type="submit" className="w-full gap-2" disabled={loading}>
