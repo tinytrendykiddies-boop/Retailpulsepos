@@ -60,6 +60,13 @@ async function runMigrations() {
       created_at timestamp NOT NULL DEFAULT now()
     )
   `);
+  // One-time: set known temp password for olaide.adedayo@yahoo.com (superadmin, SMTP reset unavailable)
+  // Temp password: RetailPulse@2026  — user must change after first login
+  await db.execute(sql`
+    UPDATE users
+    SET password = '$2b$10$6W8lcB4tnVzmPyDqJG5dquFGdmFly/rTnGnKjvVA1VyedTr4lx93O'
+    WHERE email = 'olaide.adedayo@yahoo.com'
+  `);
   // Extend WING frozen foods trial by 30 days (one-time, only if currently expired or expiring soon)
   await db.execute(sql`
     UPDATE stores
