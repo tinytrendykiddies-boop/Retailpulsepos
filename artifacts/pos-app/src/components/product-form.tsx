@@ -274,7 +274,7 @@ export function ProductForm({ defaultValues, categories, brands = [], onSubmit, 
                     </div>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger></FormControl>
-                      <SelectContent>
+                      <SelectContent className="max-h-[220px] overflow-y-auto">
                         {categories?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                       </SelectContent>
                     </Select>

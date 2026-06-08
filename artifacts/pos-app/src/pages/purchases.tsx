@@ -231,8 +231,9 @@ export default function Purchases() {
                       <label className="text-xs text-muted-foreground">Unit Cost (₦)</label>
                       <Input
                         type="number" step="0.01" min="0"
-                        value={item.unitCost}
-                        onChange={e => updateItem(idx, { unitCost: Number(e.target.value) })}
+                        placeholder="0.00"
+                        value={item.unitCost === 0 ? "" : item.unitCost}
+                        onChange={e => updateItem(idx, { unitCost: Number(e.target.value) || 0 })}
                         className="h-8 text-sm mt-0.5"
                       />
                     </div>
