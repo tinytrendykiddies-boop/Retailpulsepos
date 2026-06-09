@@ -12,6 +12,7 @@ import { useLocation } from "wouter";
 import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket, UserPlus, Printer } from "lucide-react";
 import { Link } from "wouter";
 import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth";
 import { format } from "date-fns";
 
@@ -22,6 +23,7 @@ type CartItem = {
   productName: string;
   quantity: number;
   unitPrice: number;
+  stock: number;
 };
 
 function BarcodeScannerDialog({ onScan, onClose }: { onScan: (barcode: string) => void; onClose: () => void }) {
@@ -110,6 +112,7 @@ export default function NewSale() {
     },
   });
 
+  const { toast } = useToast();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [search, setSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -164,11 +167,16 @@ export default function NewSale() {
   ) ?? [];
 
   const addToCart = (product: any) => {
-    playAddToCart();
     setCart(prev => {
       const existing = prev.find(i => i.productId === product.id);
+      const currentQty = existing?.quantity ?? 0;
+      if (currentQty >= product.stock) {
+        toast({ title: "Out of stock", description: `Only ${product.stock} unit${product.stock === 1 ? "" : "s"} of "${product.name}" available.`, variant: "destructive" });
+        return prev;
+      }
+      playAddToCart();
       if (existing) return prev.map(i => i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { productId: product.id, productName: product.name, quantity: 1, unitPrice: Number(product.price) }];
+      return [...prev, { productId: product.id, productName: product.name, quantity: 1, unitPrice: Number(product.price), stock: product.stock }];
     });
   };
 
@@ -186,7 +194,14 @@ export default function NewSale() {
 
   const updateQty = (productId: number, qty: number) => {
     if (qty <= 0) setCart(prev => prev.filter(i => i.productId !== productId));
-    else setCart(prev => prev.map(i => i.productId === productId ? { ...i, quantity: qty } : i));
+    else setCart(prev => prev.map(i => {
+      if (i.productId !== productId) return i;
+      if (qty > i.stock) {
+        toast({ title: "Out of stock", description: `Only ${i.stock} unit${i.stock === 1 ? "" : "s"} available.`, variant: "destructive" });
+        return i;
+      }
+      return { ...i, quantity: qty };
+    }));
   };
 
   const validateVoucher = async () => {
@@ -417,19 +432,29 @@ export default function NewSale() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[500px] overflow-y-auto pr-1">
             {loadingProducts ? (
               <div className="col-span-full flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
-            ) : filteredProducts.map(p => (
-              <button
-                key={p.id}
-                onClick={() => addToCart(p)}
-                disabled={p.stock <= 0}
-                className="text-left p-3 border rounded-md hover:border-primary hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <p className="font-medium text-sm line-clamp-1">{p.name}</p>
-                <p className="text-xs text-muted-foreground">{p.sku}</p>
-                <p className="text-sm font-bold text-primary mt-1">₦{Number(p.price).toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">Stock: {p.stock}</p>
-              </button>
-            ))}
+            ) : filteredProducts.map(p => {
+                const cartQty = cart.find(i => i.productId === p.id)?.quantity ?? 0;
+                const maxed = cartQty >= p.stock;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => addToCart(p)}
+                    disabled={p.stock <= 0 || maxed}
+                    className="text-left p-3 border rounded-md hover:border-primary hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <p className="font-medium text-sm line-clamp-1">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">{p.sku}</p>
+                    <p className="text-sm font-bold text-primary mt-1">₦{Number(p.price).toFixed(2)}</p>
+                    {p.stock <= 0 ? (
+                      <p className="text-xs font-medium text-destructive">Out of stock</p>
+                    ) : maxed ? (
+                      <p className="text-xs font-medium text-orange-500">Max in cart ({p.stock})</p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">Stock: {p.stock}</p>
+                    )}
+                  </button>
+                );
+              })}
           </div>
         </div>
 
@@ -452,7 +477,7 @@ export default function NewSale() {
                     <div className="flex items-center gap-1">
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity - 1)}><Minus className="w-3 h-3" /></Button>
                       <span className="w-7 text-center text-base font-medium">{item.quantity}</span>
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQty(item.productId, item.quantity + 1)}><Plus className="w-3 h-3" /></Button>
+                      <Button variant="outline" size="icon" className="h-7 w-7" disabled={item.quantity >= item.stock} onClick={() => updateQty(item.productId, item.quantity + 1)}><Plus className="w-3 h-3" /></Button>
                     </div>
                     <p className="w-20 text-right text-base font-semibold">₦{(item.quantity * item.unitPrice).toFixed(2)}</p>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => updateQty(item.productId, 0)}><Trash2 className="w-3 h-3" /></Button>
