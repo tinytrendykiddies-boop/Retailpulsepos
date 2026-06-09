@@ -150,6 +150,17 @@ router.post("/", async (req, res) => {
     ? String(rawAmountPaid !== undefined ? Number(rawAmountPaid) : 0)
     : null;
 
+  // Validate stock for all items before opening the transaction
+  for (const item of items) {
+    const [product] = await db.select({ stock: productsTable.stock, name: productsTable.name })
+      .from(productsTable)
+      .where(and(eq(productsTable.id, item.productId), eq(productsTable.storeId, storeId)));
+    if (!product) return res.status(400).json({ error: `Product not found` });
+    if (Number(product.stock) < item.quantity) {
+      return res.status(400).json({ error: `Not enough stock for "${product.name}". Available: ${product.stock}, requested: ${item.quantity}` });
+    }
+  }
+
   const sale = await db.transaction(async (tx) => {
     const [newSale] = await tx.insert(salesTable).values({
       storeId,
