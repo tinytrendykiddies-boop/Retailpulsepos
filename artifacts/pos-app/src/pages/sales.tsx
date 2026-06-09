@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart, MessageCircle } from "lucide-react";
+import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart, MessageCircle, Eye } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -395,7 +395,7 @@ export default function Sales() {
                 <TableCell className="text-right font-medium">₦{s.totalAmount.toFixed(2)}</TableCell>
                 <TableCell>
                   <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); setSelectedId(s.id); }}>
-                    <Receipt className="w-4 h-4" />
+                    <Eye className="w-4 h-4" />
                   </Button>
                 </TableCell>
               </TableRow>
