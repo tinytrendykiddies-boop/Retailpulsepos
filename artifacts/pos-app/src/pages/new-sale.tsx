@@ -595,7 +595,7 @@ export default function NewSale() {
                   )}
                   <Select value={customerId} onValueChange={setCustomerId}>
                     <SelectTrigger className="h-10 text-sm"><SelectValue placeholder="Select customer" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-[220px] overflow-y-auto">
                       {customers?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -650,7 +650,7 @@ export default function NewSale() {
                   )}
                   <Select value={customerId} onValueChange={setCustomerId}>
                     <SelectTrigger className="h-10 text-sm"><SelectValue placeholder="None" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-[220px] overflow-y-auto">
                       <SelectItem value="none">None</SelectItem>
                       {customers?.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</SelectItem>)}
                     </SelectContent>
