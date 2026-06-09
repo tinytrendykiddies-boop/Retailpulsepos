@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, productsTable, categoriesTable } from "@workspace/db";
-import { eq, and, ilike, lte, sql, SQL, inArray } from "drizzle-orm";
+import { eq, and, ilike, lte, sql, SQL, inArray, desc } from "drizzle-orm";
 import { CreateProductBody, UpdateProductBody, UpdateProductParams, DeleteProductParams, GetProductParams, ListProductsQueryParams } from "@workspace/api-zod";
 import { sendLowStockAlert } from "../lib/email";
 import { usersTable, storesTable } from "@workspace/db/schema";
@@ -71,7 +71,7 @@ router.get("/", async (req, res) => {
     .from(productsTable)
     .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
     .where(and(...filters))
-    .orderBy(productsTable.name);
+    .orderBy(desc(productsTable.createdAt));
 
   return res.json(rows.map(r => formatProduct(r.product, r.categoryName)));
 });
