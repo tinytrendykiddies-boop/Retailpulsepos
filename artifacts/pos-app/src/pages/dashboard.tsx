@@ -1,12 +1,116 @@
-import { useGetDashboardSummary, useGetSalesChart, useGetTopProducts, useGetExpenseBreakdown, useGetProfitLoss } from "@workspace/api-client-react";
+import { useGetDashboardSummary, useGetSalesChart, useGetTopProducts, useGetExpenseBreakdown, useGetProfitLoss, useListStaff } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
-import { TrendingUp, ShoppingCart, AlertTriangle, CreditCard, Package, Users, Receipt, Loader2, ArrowRight, BarChart3 } from "lucide-react";
+import { TrendingUp, ShoppingCart, AlertTriangle, CreditCard, Package, Users, Receipt, Loader2, ArrowRight, BarChart3, Clock, UserCheck, UserX } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { Link } from "wouter";
 import { format } from "date-fns";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function AttendanceWidget() {
+  const queryClient = useQueryClient();
+  const { data: staffList = [] } = useListStaff();
+
+  const { data: status = [] } = useQuery({
+    queryKey: ["attendance-status", "dashboard"],
+    queryFn: () => fetch(`${BASE}/api/attendance/status`, { credentials: "include" }).then(r => r.json()),
+    refetchInterval: 60000,
+  });
+
+  const clockIn = useMutation({
+    mutationFn: (staffId: number) => fetch(`${BASE}/api/attendance/clock-in`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      credentials: "include", body: JSON.stringify({ staffId }),
+    }).then(r => r.json()),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attendance-status"] }),
+  });
+
+  const clockOut = useMutation({
+    mutationFn: (staffId: number) => fetch(`${BASE}/api/attendance/clock-out`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      credentials: "include", body: JSON.stringify({ staffId }),
+    }).then(r => r.json()),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attendance-status"] }),
+  });
+
+  const activeStaff = (staffList as any[]).filter((s: any) => s.isActive);
+  const clockedInIds = new Set((status as any[]).filter((s: any) => s.isClocked).map((s: any) => s.staffId));
+  const clockedInCount = clockedInIds.size;
+  const isPending = clockIn.isPending || clockOut.isPending;
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle className="flex items-center gap-2">
+          <Clock className="w-5 h-5 text-blue-500" />
+          Today's Attendance
+          <span className="text-xs font-normal text-muted-foreground ml-1">
+            {clockedInCount} of {activeStaff.length} clocked in
+          </span>
+        </CardTitle>
+        <Link href="/attendance">
+          <Button variant="ghost" size="sm" className="gap-1 text-xs">Full Log <ArrowRight className="w-3 h-3" /></Button>
+        </Link>
+      </CardHeader>
+      <CardContent>
+        {activeStaff.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-6 text-center text-sm text-muted-foreground gap-2">
+            <Users className="w-8 h-8 opacity-30" />
+            <p>No active staff yet.</p>
+            <Link href="/staff">
+              <Button variant="outline" size="sm">Add Staff</Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+            {activeStaff.map((s: any) => {
+              const isIn = clockedInIds.has(s.id);
+              return (
+                <div
+                  key={s.id}
+                  className={`flex items-center gap-3 p-3 border rounded-xl transition-colors ${
+                    isIn
+                      ? "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800"
+                      : "bg-card"
+                  }`}
+                >
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+                    isIn ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"
+                  }`}>
+                    {s.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{s.name}</p>
+                    <p className="text-xs text-muted-foreground capitalize">{s.role}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    {isIn
+                      ? <UserCheck className="w-4 h-4 text-emerald-500" />
+                      : <UserX className="w-4 h-4 text-muted-foreground/50" />
+                    }
+                    <Button
+                      size="sm"
+                      variant={isIn ? "outline" : "default"}
+                      className={`h-6 text-xs px-2 ${isIn ? "border-emerald-300 text-emerald-700 hover:bg-emerald-50" : ""}`}
+                      onClick={() => isIn ? clockOut.mutate(s.id) : clockIn.mutate(s.id)}
+                      disabled={isPending}
+                    >
+                      {isIn ? "Out" : "In"}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
@@ -294,6 +398,11 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Attendance / Clock-In Board */}
+          {(store?.plan === "enterprise" || store?.subscriptionStatus === "trial") && (
+            <AttendanceWidget />
+          )}
         </>
       )}
     </div>
