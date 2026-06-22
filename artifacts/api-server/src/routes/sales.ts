@@ -268,4 +268,66 @@ router.get("/:id", async (req, res) => {
   return res.json(await formatSaleDetail(sale));
 });
 
+// PATCH /api/sales/:id — edit sale metadata (admin/manager only)
+router.patch("/:id", async (req, res) => {
+  const { role, storeId } = req.user!;
+  if (role !== "admin" && role !== "manager" && role !== "superadmin") {
+    return res.status(403).json({ error: "Admin or manager access required" });
+  }
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+
+  const [sale] = await db.select().from(salesTable)
+    .where(and(eq(salesTable.id, id), eq(salesTable.storeId, storeId)));
+  if (!sale) return res.status(404).json({ error: "Sale not found" });
+
+  const { notes, paymentMethod, status, discount, tax, amountPaid } = req.body;
+  const updateData: Record<string, unknown> = {};
+  if (notes !== undefined) updateData.notes = notes === null || notes === "" ? null : String(notes);
+  if (paymentMethod !== undefined) updateData.paymentMethod = paymentMethod;
+  if (status !== undefined) updateData.status = status;
+  if (discount !== undefined) updateData.discount = String(Number(discount));
+  if (tax !== undefined) updateData.tax = String(Number(tax));
+  if (amountPaid !== undefined) updateData.amountPaid = amountPaid === null ? null : String(Number(amountPaid));
+
+  if (Object.keys(updateData).length === 0) {
+    return res.json(await formatSaleDetail(sale));
+  }
+
+  const [updated] = await db.update(salesTable)
+    .set(updateData)
+    .where(and(eq(salesTable.id, id), eq(salesTable.storeId, storeId)))
+    .returning();
+  return res.json(await formatSaleDetail(updated));
+});
+
+// DELETE /api/sales/:id — delete a sale and restore stock (admin only)
+router.delete("/:id", async (req, res) => {
+  const { role, storeId } = req.user!;
+  if (role !== "admin" && role !== "superadmin") {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "Invalid id" });
+
+  const [sale] = await db.select().from(salesTable)
+    .where(and(eq(salesTable.id, id), eq(salesTable.storeId, storeId)));
+  if (!sale) return res.status(404).json({ error: "Sale not found" });
+
+  const items = await db.select().from(saleItemsTable).where(eq(saleItemsTable.saleId, id));
+
+  await db.transaction(async (tx) => {
+    // Restore stock for each item
+    for (const item of items) {
+      await tx.update(productsTable)
+        .set({ stock: sql`${productsTable.stock} + ${item.quantity}` })
+        .where(and(eq(productsTable.id, item.productId), eq(productsTable.storeId, storeId)));
+    }
+    await tx.delete(saleItemsTable).where(eq(saleItemsTable.saleId, id));
+    await tx.delete(salesTable).where(and(eq(salesTable.id, id), eq(salesTable.storeId, storeId)));
+  });
+
+  return res.status(204).send();
+});
+
 export default router;

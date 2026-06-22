@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { useListSales, useGetSale, getListSalesQueryKey } from "@workspace/api-client-react";
+import { useListSales, useGetSale, useUpdateSale, useDeleteSale, getListSalesQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { Label } from "@/components/ui/label";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart, MessageCircle, Eye } from "lucide-react";
+import { Loader2, PlusCircle, Receipt, Download, Printer, Share2, ShoppingCart, MessageCircle, Eye, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -283,8 +287,165 @@ function SaleDetailModal({ saleId, onClose }: { saleId: number; onClose: () => v
   );
 }
 
+// ----- Edit Sale Dialog -----
+function EditSaleDialog({ sale, onClose }: { sale: any; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const updateSale = useUpdateSale();
+  const [notes, setNotes] = useState<string>(sale.notes ?? "");
+  const [paymentMethod, setPaymentMethod] = useState<string>(sale.paymentMethod ?? "cash");
+  const [status, setStatus] = useState<string>(sale.status ?? "completed");
+  const [discount, setDiscount] = useState<string>(String(Number(sale.discount ?? 0)));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      await updateSale.mutateAsync({
+        id: sale.id,
+        data: {
+          notes: notes || null,
+          paymentMethod,
+          status,
+          discount: parseFloat(discount) || 0,
+        },
+      });
+      queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["sale", sale.id] });
+      onClose();
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to save. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Sale — {sale.receiptNumber}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label>Payment Method</Label>
+            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="cash">Cash</SelectItem>
+                <SelectItem value="card">Card</SelectItem>
+                <SelectItem value="transfer">Transfer</SelectItem>
+                <SelectItem value="credit">Credit</SelectItem>
+                <SelectItem value="mixed">Mixed</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Status</Label>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Discount (₦)</Label>
+            <Input
+              type="number"
+              min={0}
+              step="0.01"
+              value={discount}
+              onChange={e => setDiscount(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Notes</Label>
+            <Textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Add a note..."
+              rows={3}
+            />
+          </div>
+          {error && (
+            <p className="text-sm text-destructive flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5" /> {error}
+            </p>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Saving…</> : "Save Changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ----- Delete Confirm Dialog -----
+function DeleteSaleDialog({ sale, onClose, onDeleted }: { sale: any; onClose: () => void; onDeleted: () => void }) {
+  const queryClient = useQueryClient();
+  const deleteSale = useDeleteSale();
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError("");
+    try {
+      await deleteSale.mutateAsync({ id: sale.id });
+      queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
+      onDeleted();
+    } catch (e: any) {
+      setError(e?.message ?? "Delete failed. Please try again.");
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="w-5 h-5" /> Delete Sale
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 py-1">
+          <p className="text-sm">Are you sure you want to delete <strong>{sale.receiptNumber}</strong>?</p>
+          <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800 space-y-1">
+            <p className="font-medium">This will:</p>
+            <ul className="list-disc list-inside space-y-0.5 text-amber-700">
+              <li>Permanently delete the sale record</li>
+              <li>Restore stock for all items sold</li>
+            </ul>
+          </div>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={deleting}>Cancel</Button>
+          <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            {deleting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Deleting…</> : "Yes, Delete"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Sales() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin" || user?.role === "superadmin";
+  const isAdminOrManager = isAdmin || user?.role === "manager";
+
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [editingSale, setEditingSale] = useState<any>(null);
+  const [deletingSale, setDeletingSale] = useState<any>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
@@ -318,6 +479,15 @@ export default function Sales() {
   return (
     <div className="space-y-6">
       {selectedId && <SaleDetailModal saleId={selectedId} onClose={() => setSelectedId(null)} />}
+      {editingSale && <EditSaleDialog sale={editingSale} onClose={() => setEditingSale(null)} />}
+      {deletingSale && (
+        <DeleteSaleDialog
+          sale={deletingSale}
+          onClose={() => setDeletingSale(null)}
+          onDeleted={() => setDeletingSale(null)}
+        />
+      )}
+
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Sales</h1>
@@ -359,7 +529,7 @@ export default function Sales() {
               <TableHead>Payment</TableHead>
               <TableHead className="hidden sm:table-cell">Status</TableHead>
               <TableHead className="text-right">Total</TableHead>
-              <TableHead className="w-[60px]">Receipt</TableHead>
+              <TableHead className={isAdminOrManager ? "w-[100px]" : "w-[60px]"}>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -394,9 +564,21 @@ export default function Sales() {
                 <TableCell className="hidden sm:table-cell"><Badge variant={s.status === "completed" ? "default" : "secondary"}>{s.status}</Badge></TableCell>
                 <TableCell className="text-right font-medium">₦{s.totalAmount.toFixed(2)}</TableCell>
                 <TableCell>
-                  <Button variant="ghost" size="icon" onClick={e => { e.stopPropagation(); setSelectedId(s.id); }}>
-                    <Eye className="w-4 h-4" />
-                  </Button>
+                  <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
+                    <Button variant="ghost" size="icon" title="View receipt" onClick={() => setSelectedId(s.id)}>
+                      <Eye className="w-4 h-4" />
+                    </Button>
+                    {isAdminOrManager && (
+                      <Button variant="ghost" size="icon" title="Edit sale" onClick={() => setEditingSale(s)}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {isAdmin && (
+                      <Button variant="ghost" size="icon" title="Delete sale" className="text-destructive hover:text-destructive" onClick={() => setDeletingSale(s)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

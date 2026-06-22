@@ -146,6 +146,113 @@ function StockAdjustDialog({ product, onClose }: { product: AdjustProduct; onClo
   );
 }
 
+// ----- Price Adjust Dialog -----
+interface PriceAdjustProduct { id: number; name: string; sku: string; price: number; costPrice: number }
+
+function PriceAdjustDialog({ product, onClose }: { product: PriceAdjustProduct; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const updateProduct = useUpdateProduct();
+  const [newPrice, setNewPrice] = useState<string>(String(product.price));
+  const [newCost, setNewCost] = useState<string>(String(product.costPrice));
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const price = parseFloat(newPrice);
+  const cost = parseFloat(newCost);
+  const priceValid = !isNaN(price) && price >= 0;
+  const costValid = !isNaN(cost) && cost >= 0;
+  const isValid = priceValid && costValid;
+  const priceChanged = priceValid && price !== product.price;
+  const costChanged = costValid && cost !== product.costPrice;
+  const hasChange = priceChanged || costChanged;
+  const margin = priceValid && costValid && price > 0 ? ((price - cost) / price * 100) : null;
+
+  const handleSave = async () => {
+    if (!isValid || !hasChange) return;
+    setSaving(true);
+    try {
+      const data: Record<string, number> = {};
+      if (priceChanged) data.price = price;
+      if (costChanged) data.costPrice = cost;
+      await updateProduct.mutateAsync({ id: product.id, data });
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      setDone(true);
+      setTimeout(onClose, 1200);
+    } catch {
+      // button re-enables
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-muted/40 rounded-lg px-4 py-3">
+        <p className="font-semibold">{product.name}</p>
+        <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Selling Price (₦)</label>
+          <p className="text-xs text-muted-foreground">Current: ₦{product.price.toFixed(2)}</p>
+          <Input
+            type="number"
+            min={0}
+            step="0.01"
+            value={newPrice}
+            onChange={e => setNewPrice(e.target.value)}
+            className="text-lg h-12"
+            autoFocus
+          />
+          {priceChanged && (
+            <p className={`text-xs font-medium ${price > product.price ? "text-green-700" : "text-red-600"}`}>
+              {price > product.price ? "▲" : "▼"} ₦{product.price.toFixed(2)} → ₦{price.toFixed(2)}
+            </p>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Cost Price (₦)</label>
+          <p className="text-xs text-muted-foreground">Current: ₦{product.costPrice.toFixed(2)}</p>
+          <Input
+            type="number"
+            min={0}
+            step="0.01"
+            value={newCost}
+            onChange={e => setNewCost(e.target.value)}
+            className="text-lg h-12"
+          />
+          {costChanged && (
+            <p className={`text-xs font-medium ${cost < product.costPrice ? "text-green-700" : "text-orange-600"}`}>
+              {cost < product.costPrice ? "▼" : "▲"} ₦{product.costPrice.toFixed(2)} → ₦{cost.toFixed(2)}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {isValid && margin !== null && (
+        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium ${
+          margin >= 30 ? "bg-green-50 text-green-700 border border-green-200"
+          : margin >= 10 ? "bg-yellow-50 text-yellow-700 border border-yellow-200"
+          : "bg-red-50 text-red-700 border border-red-200"
+        }`}>
+          <TrendingUp className="w-4 h-4" />
+          Margin: {margin.toFixed(1)}% {margin < 10 ? "— very low margin" : margin >= 30 ? "— healthy margin" : "— acceptable margin"}
+        </div>
+      )}
+
+      <div className="flex gap-2 justify-end">
+        <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+        <Button onClick={handleSave} disabled={!isValid || !hasChange || saving || done}>
+          {done ? <><CheckCircle className="w-4 h-4 mr-2" />Saved!</>
+           : saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Saving…</>
+           : "Save Price"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ----- Import Modal -----
 
 // Maps any reasonable column name variant → our standard field names
@@ -467,6 +574,7 @@ export default function Inventory() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<AdjustProduct | null>(null);
+  const [pricingProduct, setPricingProduct] = useState<PriceAdjustProduct | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [resettingReorder, setResettingReorder] = useState(false);
@@ -793,6 +901,22 @@ export default function Inventory() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={!!pricingProduct} onOpenChange={open => { if (!open) setPricingProduct(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5" /> Adjust Price
+            </DialogTitle>
+          </DialogHeader>
+          {pricingProduct && (
+            <PriceAdjustDialog
+              product={pricingProduct}
+              onClose={() => setPricingProduct(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
       <BarcodePrinter
         open={isPrintOpen}
         onClose={() => setIsPrintOpen(false)}
@@ -888,6 +1012,13 @@ export default function Inventory() {
                       onClick={() => setAdjustingProduct({ id: p.id, name: p.name, sku: p.sku, stock: p.stock, unit: p.unit ?? "piece" })}
                     >
                       <SlidersHorizontal className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost" size="icon"
+                      title="Adjust Price"
+                      onClick={() => setPricingProduct({ id: p.id, name: p.name, sku: p.sku, price: Number(p.price), costPrice: Number(p.costPrice) })}
+                    >
+                      <TrendingUp className="w-4 h-4" />
                     </Button>
                     <Button variant="ghost" size="icon" onClick={() => handleEdit(p)}><Edit className="w-4 h-4" /></Button>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDelete(p.id)}><Trash2 className="w-4 h-4" /></Button>

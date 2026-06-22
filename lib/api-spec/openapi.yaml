@@ -372,6 +372,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SaleDetail"
+    patch:
+      operationId: updateSale
+      tags: [sales]
+      summary: Edit sale metadata (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSaleInput"
+      responses:
+        "200":
+          description: Updated sale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaleDetail"
+    delete:
+      operationId: deleteSale
+      tags: [sales]
+      summary: Delete a sale and restore stock (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
 
   # ── PURCHASES ────────────────────────────────────────────────────────────────
   /purchases:
@@ -1293,6 +1329,24 @@ components:
           type: string
         notes:
           type: string
+
+    UpdateSaleInput:
+      type: object
+      properties:
+        notes:
+          type: string
+          nullable: true
+        paymentMethod:
+          type: string
+        status:
+          type: string
+        discount:
+          type: number
+        tax:
+          type: number
+        amountPaid:
+          type: number
+          nullable: true
 
     # ── PURCHASE ─────────────────────────────────────────────────────────────────
     PurchaseItem:
