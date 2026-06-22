@@ -11,9 +11,16 @@ const router = Router();
 
 const VALID_BUSINESS_TYPES = ["supermarket", "fashion", "ready_to_wear", "food", "salon", "tailor"];
 
-function generateReferralCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+function generateReferralCode(storeName: string): string {
+  const initials = storeName
+    .split(/\s+/)
+    .filter(w => w.length > 0)
+    .map(w => w[0].toUpperCase())
+    .join("")
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 3) || "RP";
+  const digits = String(1000 + Math.floor(Math.random() * 9000));
+  return `${initials}${digits}`;
 }
 
 export const ALL_PERMISSIONS = [
@@ -137,13 +144,13 @@ router.post("/signup", async (req, res) => {
   const trialEndsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
   const passwordHash = await bcrypt.hash(password, 12);
 
-  // Generate a unique referral code for the new store
-  let newReferralCode = generateReferralCode();
+  // Generate a unique referral code for the new store (initials + 4 digits)
+  let newReferralCode = generateReferralCode(storeName);
   // Retry until unique (extremely rare collision)
   while (true) {
     const [clash] = await db.select({ id: storesTable.id }).from(storesTable).where(eq(storesTable.referralCode, newReferralCode));
     if (!clash) break;
-    newReferralCode = generateReferralCode();
+    newReferralCode = generateReferralCode(storeName);
   }
 
   const [store] = await db.insert(storesTable).values({

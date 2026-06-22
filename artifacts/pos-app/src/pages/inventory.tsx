@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus, Info, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus, Info, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Layers } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
@@ -585,6 +585,7 @@ export default function Inventory() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [resettingReorder, setResettingReorder] = useState(false);
+  const [removingDuplicates, setRemovingDuplicates] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -709,6 +710,25 @@ export default function Inventory() {
     }
   };
 
+  const handleRemoveDuplicates = async () => {
+    if (!confirm("This will delete duplicate products with the same name, keeping only the oldest copy. This cannot be undone. Continue?")) return;
+    setRemovingDuplicates(true);
+    try {
+      const res = await fetch(`${BASE}/api/products/delete-duplicates`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error("Failed");
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      alert(data.message || "Done.");
+    } catch {
+      alert("Something went wrong. Please try again.");
+    } finally {
+      setRemovingDuplicates(false);
+    }
+  };
+
   const handleResetReorderLevels = async () => {
     if (!confirm("This will set the reorder level to 0 for ALL your products — warnings will only show when a product is completely out of stock. Continue?")) return;
     setResettingReorder(true);
@@ -817,6 +837,9 @@ export default function Inventory() {
           </Button>
           <Button variant="outline" onClick={handleResetReorderLevels} disabled={resettingReorder || !products || products.length === 0} className="gap-2 text-amber-700 border-amber-300 hover:bg-amber-50">
             {resettingReorder ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertTriangle className="w-4 h-4" />} Fix Stock Warnings
+          </Button>
+          <Button variant="outline" onClick={handleRemoveDuplicates} disabled={removingDuplicates || !products || products.length === 0} className="gap-2 text-rose-700 border-rose-300 hover:bg-rose-50">
+            {removingDuplicates ? <Loader2 className="w-4 h-4 animate-spin" /> : <Layers className="w-4 h-4" />} Remove Duplicates
           </Button>
           <Button variant="outline" onClick={() => setIsPrintOpen(true)} disabled={!products || products.length === 0} className="gap-2">
             <Printer className="w-4 h-4" /> Print Labels

@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
-import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket, UserPlus, Printer } from "lucide-react";
+import { Loader2, Plus, Minus, Trash2, Search, ShoppingCart, UserCheck, Package, ArrowRight, ScanBarcode, X, Ticket, UserPlus, Printer, Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Link } from "wouter";
 import { playAddToCart, playPaymentSuccess } from "@/lib/sounds";
 import { useToast } from "@/hooks/use-toast";
@@ -429,33 +430,60 @@ export default function NewSale() {
               <X className="w-4 h-4 shrink-0" />{barcodeNotFound}
             </div>
           )}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[500px] overflow-y-auto pr-1">
-            {loadingProducts ? (
-              <div className="col-span-full flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
-            ) : filteredProducts.map(p => {
-                const cartQty = cart.find(i => i.productId === p.id)?.quantity ?? 0;
-                const maxed = cartQty >= p.stock;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => addToCart(p)}
-                    disabled={p.stock <= 0 || maxed}
-                    className="text-left p-3 border rounded-md hover:border-primary hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <p className="font-medium text-sm line-clamp-1">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">{p.sku}</p>
-                    <p className="text-sm font-bold text-primary mt-1">₦{Number(p.price).toFixed(2)}</p>
-                    {p.stock <= 0 ? (
-                      <p className="text-xs font-medium text-destructive">Out of stock</p>
-                    ) : maxed ? (
-                      <p className="text-xs font-medium text-orange-500">Max in cart ({p.stock})</p>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">Stock: {p.stock}</p>
-                    )}
-                  </button>
-                );
-              })}
-          </div>
+          <TooltipProvider delayDuration={400}>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[500px] overflow-y-auto pr-1">
+              {loadingProducts ? (
+                <div className="col-span-full flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : filteredProducts.map(p => {
+                  const cartQty = cart.find(i => i.productId === p.id)?.quantity ?? 0;
+                  const maxed = cartQty >= p.stock;
+                  return (
+                    <Tooltip key={p.id}>
+                      <TooltipTrigger asChild>
+                        <button
+                          onClick={() => addToCart(p)}
+                          disabled={p.stock <= 0 || maxed}
+                          className="text-left p-3 border rounded-md hover:border-primary hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <p className="font-medium text-sm line-clamp-1">{p.name}</p>
+                          <p className="text-xs text-muted-foreground">{p.sku}</p>
+                          <p className="text-sm font-bold text-primary mt-1">₦{Number(p.price).toFixed(2)}</p>
+                          {p.stock <= 0 ? (
+                            <p className="text-xs font-medium text-destructive">Out of stock</p>
+                          ) : maxed ? (
+                            <p className="text-xs font-medium text-orange-500">Max in cart ({p.stock})</p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">Stock: {p.stock}</p>
+                          )}
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-[220px] space-y-1.5 p-3">
+                        <p className="font-semibold text-sm">{p.name}</p>
+                        {(p as any).brand && <p className="text-xs text-muted-foreground">Brand: {(p as any).brand}</p>}
+                        {p.categoryName && <p className="text-xs text-muted-foreground">Category: {p.categoryName}</p>}
+                        {p.description && <p className="text-xs text-muted-foreground leading-relaxed">{p.description}</p>}
+                        <div className="pt-1 border-t border-border/50 space-y-0.5">
+                          <div className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">Selling price</span>
+                            <span className="font-medium">₦{Number(p.price).toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">Cost price</span>
+                            <span>₦{Number(p.costPrice).toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">Stock</span>
+                            <span className={p.stock <= p.reorderLevel ? "text-destructive font-semibold" : ""}>
+                              {p.stock} {p.unit ?? ""}
+                            </span>
+                          </div>
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+            </div>
+          </TooltipProvider>
         </div>
 
         {/* Cart */}

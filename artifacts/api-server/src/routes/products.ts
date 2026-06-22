@@ -309,6 +309,36 @@ router.post("/reset-reorder-levels", async (req, res) => {
   return res.json({ updated: result.length });
 });
 
+// POST /api/products/delete-duplicates — remove duplicate products (same name), keeping the oldest
+router.post("/delete-duplicates", async (req, res) => {
+  const storeId = req.user!.storeId;
+  const all = await db
+    .select({ id: productsTable.id, name: productsTable.name })
+    .from(productsTable)
+    .where(eq(productsTable.storeId, storeId))
+    .orderBy(productsTable.createdAt);
+
+  const seen = new Map<string, number>();
+  const toDelete: number[] = [];
+  for (const p of all) {
+    const key = p.name.toLowerCase().trim();
+    if (seen.has(key)) {
+      toDelete.push(p.id);
+    } else {
+      seen.set(key, p.id);
+    }
+  }
+
+  if (toDelete.length === 0) {
+    return res.json({ deleted: 0, message: "No duplicates found — all product names are unique." });
+  }
+
+  await db.delete(productsTable).where(
+    and(inArray(productsTable.id, toDelete), eq(productsTable.storeId, storeId))
+  );
+  return res.json({ deleted: toDelete.length, message: `Deleted ${toDelete.length} duplicate product${toDelete.length === 1 ? "" : "s"}.` });
+});
+
 // DELETE /api/products/bulk — delete multiple products in one query
 router.delete("/bulk", async (req, res) => {
   const storeId = req.user!.storeId;
