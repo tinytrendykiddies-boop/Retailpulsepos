@@ -691,7 +691,7 @@ export default function Landing() {
           </div>
           <p className="text-center text-muted-foreground text-sm mt-8">
             Still have questions?{" "}
-            <a href="mailto:support@retailpulsepos.com" className="text-primary font-medium hover:underline">
+            <a href="mailto:retailpulsepos@gmail.com" className="text-primary font-medium hover:underline">
               Email our support team
             </a>
             {" "}or{" "}
@@ -747,9 +747,9 @@ export default function Landing() {
                   </div>
                   <h3 className="font-semibold text-lg leading-snug">{post.title}</h3>
                   <p className="text-muted-foreground text-sm leading-relaxed flex-1">{post.excerpt}</p>
-                  <a href="mailto:hello@retailpulsepos.com" className="text-primary text-sm font-medium hover:underline inline-flex items-center gap-1">
-                    Read more <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
+                  <span className="text-primary text-sm font-medium inline-flex items-center gap-1">
+                    Coming soon <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
               </div>
             ))}
@@ -854,11 +854,7 @@ export default function Landing() {
               <ul className="space-y-2 text-sm text-muted-foreground mb-6">
                 <li className="flex items-center gap-2">
                   <Mail className="w-3.5 h-3.5 text-primary" />
-                  <a href="mailto:hello@retailpulsepos.com" className="hover:text-foreground transition-colors">hello@retailpulsepos.com</a>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-primary" />
-                  <a href="mailto:support@retailpulsepos.com" className="hover:text-foreground transition-colors">support@retailpulsepos.com</a>
+                  <a href="mailto:retailpulsepos@gmail.com" className="hover:text-foreground transition-colors">retailpulsepos@gmail.com</a>
                 </li>
                 <li className="flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 text-primary" />
