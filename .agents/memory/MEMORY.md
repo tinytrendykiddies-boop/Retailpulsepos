@@ -1,0 +1,1 @@
+- [React Query deduplication in monorepo](react-query-dedup.md) — api-client-react must declare @tanstack/react-query as peerDependency + Vite dedupe array must include it, or production crashes with "No QueryClient set".
