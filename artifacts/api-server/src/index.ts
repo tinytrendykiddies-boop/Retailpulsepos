@@ -95,6 +95,41 @@ async function runMigrations() {
     WHERE email = 'tosinawobiyi@gmail.com'
       AND trial_ends_at < NOW() + INTERVAL '25 days'
   `);
+  // Backfill referral codes for any store that doesn't have one yet
+  await backfillReferralCodes();
+}
+
+async function backfillReferralCodes() {
+  const stores = await db
+    .select({ id: storesTable.id, name: storesTable.name })
+    .from(storesTable)
+    .where(sql`${storesTable.referralCode} IS NULL OR ${storesTable.referralCode} = ''`);
+
+  for (const store of stores) {
+    const initials = store.name
+      .split(/\s+/)
+      .filter((w: string) => w.length > 0)
+      .map((w: string) => w.replace(/[^a-zA-Z]/g, "")[0]?.toUpperCase() ?? "")
+      .join("")
+      .replace(/[^A-Z]/g, "")
+      .slice(0, 3) || "RP";
+
+    let code: string;
+    let attempts = 0;
+    do {
+      const digits = String(1000 + Math.floor(Math.random() * 9000));
+      code = `${initials}${digits}`;
+      const [clash] = await db
+        .select({ id: storesTable.id })
+        .from(storesTable)
+        .where(eq(storesTable.referralCode, code));
+      if (!clash) break;
+      attempts++;
+    } while (attempts < 20);
+
+    await db.update(storesTable).set({ referralCode: code! }).where(eq(storesTable.id, store.id));
+    logger.info({ storeId: store.id, storeName: store.name, code }, "Backfilled referral code");
+  }
 }
 
 async function checkSubscriptionExpiry() {
