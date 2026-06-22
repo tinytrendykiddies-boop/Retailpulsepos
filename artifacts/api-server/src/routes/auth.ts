@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db, usersTable, storesTable } from "@workspace/db";
 import { eq, and, gt } from "drizzle-orm";
-import { signToken, requireAuth } from "../middleware/auth";
+import { signToken, requireAuth, msUntilMidnight } from "../middleware/auth";
 import { sendWelcomeEmail, sendStaffInviteEmail, sendPasswordResetEmail, sendEmailVerificationCode, sendNewSignupNotification } from "../lib/email";
 import { sql, lt } from "drizzle-orm";
 
@@ -43,16 +43,18 @@ function resolvePermissions(role: string, stored: string | null | undefined): st
   }
 }
 
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-  path: "/",
-};
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    maxAge: msUntilMidnight(),
+    path: "/",
+  };
+}
 
 function setTokenCookie(res: Response, token: string) {
-  res.cookie("token", token, COOKIE_OPTIONS);
+  res.cookie("token", token, cookieOptions());
 }
 
 // POST /api/auth/send-otp — send email verification code before signup

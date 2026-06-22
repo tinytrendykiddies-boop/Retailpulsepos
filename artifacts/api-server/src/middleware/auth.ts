@@ -24,8 +24,19 @@ declare global {
 if (!process.env.SESSION_SECRET) throw new Error("SESSION_SECRET environment variable is required");
 const JWT_SECRET = process.env.SESSION_SECRET as string;
 
+function secondsUntilMidnight(): number {
+  const now = new Date();
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  return Math.max(60, Math.floor((midnight.getTime() - now.getTime()) / 1000));
+}
+
 export function signToken(payload: AuthUser): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: secondsUntilMidnight() });
+}
+
+export function msUntilMidnight(): number {
+  return secondsUntilMidnight() * 1000;
 }
 
 export function verifyToken(token: string): AuthUser | null {
