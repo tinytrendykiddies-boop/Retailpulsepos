@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus, Info, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Search, AlertTriangle, Upload, FileSpreadsheet, Crown, CheckCircle, XCircle, Download, Package, Printer, SlidersHorizontal, TrendingUp, TrendingDown, Minus, Info, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
@@ -19,6 +19,13 @@ import { ProductForm, PRODUCT_FORM_DEFAULTS, type ProductFormValues } from "@/co
 import { BarcodePrinter } from "@/components/barcode-printer";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function getPageNumbers(current: number, total: number): (number | "...")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, "...", total];
+  if (current >= total - 3) return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
+  return [1, "...", current - 1, current, current + 1, "...", total];
+}
 
 // ----- Stock Adjustment Dialog -----
 const ADJUST_REASONS = [
@@ -578,10 +585,14 @@ export default function Inventory() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [resettingReorder, setResettingReorder] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
   useEffect(() => {
     if (window.location.search.includes("add=1")) setIsCreateOpen(true);
   }, []);
+
+  useEffect(() => { setPage(1); }, [search, lowStock]);
 
   const { data: products, isLoading } = useListProducts({ search: search || undefined, lowStock: lowStock || undefined });
   const { data: categories } = useListCategories();
@@ -725,11 +736,19 @@ export default function Inventory() {
   };
 
   const toggleSelectAll = () => {
-    if (!products) return;
-    if (selectedIds.size === products.length) {
-      setSelectedIds(new Set());
+    const allPageSelected = pagedProducts.length > 0 && pagedProducts.every(p => selectedIds.has(p.id));
+    if (allPageSelected) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pagedProducts.forEach(p => next.delete(p.id));
+        return next;
+      });
     } else {
-      setSelectedIds(new Set(products.map(p => p.id)));
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pagedProducts.forEach(p => next.add(p.id));
+        return next;
+      });
     }
   };
 
@@ -757,6 +776,11 @@ export default function Inventory() {
   };
 
   const allBrands = Array.from(new Set((products || []).map(p => (p as any).brand).filter(Boolean))) as string[];
+
+  const totalItems = products?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedProducts = (products ?? []).slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const editDefaults: ProductFormValues | undefined = editingProduct ? {
     name: editingProduct.name,
@@ -948,13 +972,12 @@ export default function Inventory() {
       )}
 
       <div className="border rounded-md overflow-hidden">
-        <div className="overflow-y-auto max-h-[600px]">
         <Table>
           <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow>
               <TableHead className="w-10">
                 <Checkbox
-                  checked={!!products?.length && selectedIds.size === products.length}
+                  checked={pagedProducts.length > 0 && pagedProducts.every(p => selectedIds.has(p.id))}
                   onCheckedChange={toggleSelectAll}
                 />
               </TableHead>
@@ -989,7 +1012,7 @@ export default function Inventory() {
                   </div>
                 </TableCell>
               </TableRow>
-            ) : products?.map(p => (
+            ) : pagedProducts.map(p => (
               <TableRow key={p.id} className={selectedIds.has(p.id) ? "bg-muted/40" : ""}>
                 <TableCell><Checkbox checked={selectedIds.has(p.id)} onCheckedChange={() => toggleSelect(p.id)} /></TableCell>
                 <TableCell className="font-medium">{p.name}</TableCell>
@@ -1028,8 +1051,58 @@ export default function Inventory() {
             ))}
           </TableBody>
         </Table>
-        </div>
       </div>
+
+      {totalItems > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline" size="sm"
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={safePage <= 1}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            {getPageNumbers(safePage, totalPages).map((pg, i) =>
+              pg === "..." ? (
+                <span key={`e-${i}`} className="px-2 text-sm text-muted-foreground select-none">…</span>
+              ) : (
+                <Button
+                  key={pg}
+                  variant={pg === safePage ? "default" : "outline"}
+                  size="sm"
+                  className="w-9"
+                  onClick={() => setPage(pg as number)}
+                >
+                  {pg}
+                </Button>
+              )
+            )}
+            <Button
+              variant="outline" size="sm"
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={safePage >= totalPages}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">
+              {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, totalItems)} of {totalItems}
+            </span>
+            <Select value={String(pageSize)} onValueChange={v => { setPageSize(Number(v)); setPage(1); }}>
+              <SelectTrigger className="w-28 h-8 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[10, 20, 50, 100].map(n => (
+                  <SelectItem key={n} value={String(n)}>{n} / page</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
 
       {(products?.length ?? 0) > 0 && (() => {
         const totalProducts = products!.length;

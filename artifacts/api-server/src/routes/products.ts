@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, productsTable, categoriesTable } from "@workspace/db";
-import { eq, and, ilike, lte, sql, SQL, inArray, desc } from "drizzle-orm";
+import { eq, and, ilike, or, lte, sql, SQL, inArray, desc } from "drizzle-orm";
 import { CreateProductBody, UpdateProductBody, UpdateProductParams, DeleteProductParams, GetProductParams, ListProductsQueryParams } from "@workspace/api-zod";
 import { sendLowStockAlert } from "../lib/email";
 import { usersTable, storesTable } from "@workspace/db/schema";
@@ -63,7 +63,14 @@ router.get("/", async (req, res) => {
     if (q.data.lowStock === true || String(q.data.lowStock) === "true") {
       filters.push(lte(productsTable.stock, productsTable.reorderLevel));
     }
-    if (q.data.search) filters.push(ilike(productsTable.name, `%${q.data.search}%`));
+    if (q.data.search) {
+      const term = `%${q.data.search}%`;
+      filters.push(or(
+        ilike(productsTable.name, term),
+        ilike(productsTable.sku, term),
+        ilike(productsTable.brand, term),
+      )!);
+    }
   }
 
   const rows = await db
